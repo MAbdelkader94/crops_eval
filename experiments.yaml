@@ -1,0 +1,177 @@
+# Experiment matrix of Paper 1. Read by cropmap/runs.py.
+#
+#   python scripts/22_run_queue.py --list                  every run with its status
+#   python scripts/22_run_queue.py --tier t2               train and predict the runs of one tier
+#
+# A run is one training job. A product is the set of annual maps that is evaluated (steps 03 to 09).
+# In the leave-one-year-out regime the map of year Y of a product comes from the run that held out Y,
+# so every map of that product shows a year that the model has not seen.
+
+defaults:
+  dates: [0, 1, 2]            # index of the seasonal windows of config.yaml: 0 May, 1 July, 2 late August and September
+  budget: 1.0                 # share of the training chips that is used
+  mode: full                  # full = encoder and decoder are trained, frozen = decoder only
+  coords: false               # give the acquisition dates and the location to models that accept them (Prithvi 2.0 TL)
+  seed: 0
+  epochs: 40
+  patience: 8                 # epochs without improvement of the selection metric before stopping
+  min_steps: 1500             # small training sets get more epochs (and patience) until they reach this many updates
+  batch_size: 16
+  accumulate: 1               # gradient accumulation steps (effective batch = batch_size x accumulate)
+  lr: 1.0e-4                  # learning rate of the decoder and of models trained from scratch
+  encoder_lr_mult: 0.1        # learning rate of a pretrained encoder relative to lr
+  weight_decay: 0.05
+  warmup_epochs: 2
+  amp: true                   # mixed precision on the GPU
+  class_weights: auto         # auto = median frequency balancing from the training labels, none, or a list of 13 values
+  select_metric: miou         # metric on the validation chips that selects the checkpoint: miou or f1_cornsoy
+  train_chips_per_year: 1500  # Iowa regime: chips sampled per training year (before budget)
+  val_fraction: 0.10          # Iowa regime: share of the HUC10 units of the training region kept for validation
+  jitter: 112                 # Iowa regime: random shift of the training window in pixels (0 = fixed chips)
+  workers: 8
+  stride: 112                 # inference: step of the 224 pixel window, class scores are averaged in the overlap
+  predict_batch: 32
+
+# ------------------------------------------------------------------ models
+# family terratorch: encoder from the TerraTorch registry + the same U-Net style decoder for every encoder
+# family smp:        segmentation_models_pytorch network, here trained from scratch
+# family lgbm:       gradient boosted trees on the band values of single pixels
+# family released:   a checkpoint used exactly as released, no training
+models:
+  released_v1:
+    family: released
+    label: Prithvi-EO-1.0-100M crop classifier, as released
+    hf_repo: ibm-nasa-geospatial/Prithvi-EO-1.0-100M-multi-temporal-crop-classification
+    hf_file: multi_temporal_crop_classification_Prithvi_100M.pth
+  prithvi_v1_100:
+    family: terratorch
+    label: Prithvi-EO-1.0-100M
+    backbone: prithvi_eo_v1_100
+    indices: [2, 5, 8, 11]
+    batch_size: 16
+  prithvi_v2_300:
+    family: terratorch
+    label: Prithvi-EO-2.0-300M-TL
+    backbone: prithvi_eo_v2_300_tl
+    indices: [5, 11, 17, 23]
+    batch_size: 8
+    accumulate: 2
+  prithvi_v2_600:
+    family: terratorch
+    label: Prithvi-EO-2.0-600M-TL
+    backbone: prithvi_eo_v2_600_tl
+    indices: [7, 15, 23, 31]
+    batch_size: 4
+    accumulate: 4
+  terramind_base:
+    family: terratorch
+    label: TerraMind-1.0-base
+    backbone: terramind_v1_base
+    indices: [2, 5, 8, 11]
+    temporal_wrapper: true      # the encoder sees one date at a time, features are concatenated over the dates
+    batch_size: 16
+  unet:
+    family: smp
+    label: U-Net (ResNet-34 encoder) from scratch
+    arch: Unet
+    encoder: resnet34
+    lr: 1.0e-3
+    encoder_lr_mult: 1.0
+    weight_decay: 1.0e-4
+    batch_size: 32
+  lgbm:
+    family: lgbm
+    label: LightGBM on single pixels
+    pixels_per_chip: 300        # labelled pixels sampled from each training chip
+    indices_features: true      # add NDVI and LSWI of each date to the 6 bands
+    # at most n_estimators rounds, stopped earlier when the validation pixels stop improving.
+    # Mapping is the slow part: about 9 s per million pixels for 200 rounds on 32 cores
+    params: {n_estimators: 300, learning_rate: 0.1, num_leaves: 63, min_child_samples: 50,
+             subsample: 0.8, subsample_freq: 1, colsample_bytree: 0.8}
+
+# ------------------------------------------------------------------ training regimes
+regimes:
+  released:
+    label: as released (CONUS chips of 2022)
+    train_year: 2022
+  conus22:
+    label: fine-tuned here on the public CONUS chips of 2022
+    train_year: 2022            # the evaluation separates the 163 training chips that fall in the domain
+  loyo:
+    label: fine-tuned on Iowa chips, leave one year out
+    train_year: null
+    # the subbasins of one spatial block (data/spatial_blocks.csv) are also held out in every fold,
+    # so each test year has unseen places (region 'out') next to seen places (region 'in')
+    fold_blocks: {2018: A, 2019: B, 2020: C, 2021: D, 2022: C, 2023: A, 2024: B, 2025: D}
+
+# years with contrasting conditions and one fold per spatial block, used for the extra experiments:
+# 2019 delayed planting, 2020 derecho, 2023 ordinary year, 2025 most recent year and 10 m benchmark
+reduced_folds: [2019, 2020, 2023, 2025]
+
+# ------------------------------------------------------------------ tiers (run in this order)
+tiers:
+  pilot:
+    about: small runs that check the whole chain on the cluster before the real ones (minutes each)
+    regime: loyo
+    models: [unet, prithvi_v2_300, lgbm]
+    folds: [2023]
+    overrides: {epochs: 2, train_chips_per_year: 150, patience: 2, min_steps: 0}
+    tag: pilot
+  t0:
+    about: the released model applied as it is. Research question 1 and 2 of the manuscript
+    regime: released
+    models: [released_v1]
+  t1:
+    about: same public chips and same recipe for every model. Isolates the model generation
+    regime: conus22
+    models: [prithvi_v1_100, prithvi_v2_300, terramind_base, unet, lgbm]
+  t2:
+    about: regional training with labels of several years, tested on a year and on places left out
+    regime: loyo
+    models: [prithvi_v1_100, prithvi_v2_300, terramind_base, unet, lgbm]
+    folds: all
+  x_frozen:
+    about: decoder trained on a frozen encoder. How much comes from the pretrained features
+    regime: loyo
+    models: [prithvi_v1_100, prithvi_v2_300, terramind_base]
+    folds: reduced
+    grid: {mode: [frozen]}
+  x_dates:
+    about: maps earlier in the season. May only, then May and July
+    regime: loyo
+    models: [prithvi_v2_300, unet, lgbm]
+    folds: reduced
+    grid: {dates: [[0], [0, 1]]}
+  x_budget:
+    about: fewer training chips. Does pretraining reduce the labels that are needed
+    regime: loyo
+    models: [prithvi_v1_100, prithvi_v2_300, unet, lgbm]
+    folds: reduced
+    grid: {budget: [0.01, 0.1], seed: [0, 1, 2]}
+  x_seeds:
+    about: two more seeds of the main runs, to separate model differences from run-to-run noise
+    regime: loyo
+    models: [prithvi_v1_100, prithvi_v2_300, terramind_base, unet]
+    folds: reduced
+    grid: {seed: [1, 2]}
+  # ---- optional, not part of the default queue
+  o_big:
+    about: the 600M encoder on the public chips, the configuration closest to the crop model of Kolluru et al.
+    optional: true
+    regime: conus22
+    models: [prithvi_v2_600]
+    grid: {mode: [frozen, full]}
+  o_coords:
+    about: acquisition dates and location given to Prithvi 2.0. Does knowing the dates help under phenology shift
+    optional: true
+    regime: loyo
+    models: [prithvi_v2_300]
+    folds: reduced
+    grid: {coords: [true]}
+  o_forward:
+    about: operational setting, trained only on the years before the mapped year
+    optional: true
+    regime: loyo
+    forward: true
+    models: [prithvi_v2_300, unet]
+    folds: [2023, 2024, 2025]

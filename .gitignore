@@ -1,0 +1,20 @@
+# environments and caches
+.venv/
+.venv_install.log
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# data that is rebuilt by the scripts (large)
+work/
+data/units_huc10.geojson
+data/units_huc12.geojson
+data/units_counties.geojson
+*.part.tif
+
+# credentials never belong here
+.netrc
+_netrc
+.env

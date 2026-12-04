@@ -1,0 +1,9 @@
+# Map production (cropmap, steps 10 to 31), on top of requirements.txt.
+# Install PyTorch first, with the build that matches the GPU driver of the machine (see idas/setup_env.sh).
+torch>=2.3                          # tested with 2.15.0 (CPU build, tests only)
+torchvision>=0.18                   # 0.29.2
+terratorch==1.2.14                  # Prithvi-EO 1.0 and 2.0, TerraMind, decoders. Pinned: the builders use its factory arguments
+segmentation-models-pytorch>=0.5    # 0.6.0, the U-Net baseline
+lightgbm>=4.3                       # 4.7.0, the pixel baseline
+earthaccess>=0.14                   # 1.0.0, search and download of HLS
+huggingface_hub>=0.24               # 2.5.0, released checkpoint and public chips

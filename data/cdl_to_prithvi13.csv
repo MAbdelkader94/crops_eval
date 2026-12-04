@@ -1,0 +1,135 @@
+cdl_code,cdl_name,class13,class13_name
+1,Corn,3,Corn
+2,Cotton,11,Cotton
+3,Rice,13,Other
+4,Sorghum,12,Sorghum
+5,Soybeans,4,Soybeans
+6,Sunflower,13,Other
+10,Peanuts,13,Other
+11,Tobacco,13,Other
+12,Sweet Corn,13,Other
+13,Pop or Orn Corn,13,Other
+14,Mint,13,Other
+21,Barley,13,Other
+22,Durum Wheat,13,Other
+23,Spring Wheat,13,Other
+24,Winter Wheat,8,Winter wheat
+25,Other Small Grains,13,Other
+26,Dbl Crop WinWht/Soybeans,13,Other
+27,Rye,13,Other
+28,Oats,13,Other
+29,Millet,13,Other
+30,Speltz,13,Other
+31,Canola,13,Other
+32,Flaxseed,13,Other
+33,Safflower,13,Other
+34,Rape Seed,13,Other
+35,Mustard,13,Other
+36,Alfalfa,9,Alfalfa
+37,Other Hay/Non Alfalfa,1,Natural vegetation
+38,Camelina,13,Other
+39,Buckwheat,13,Other
+41,Sugarbeets,13,Other
+42,Dry Beans,13,Other
+43,Potatoes,13,Other
+44,Other Crops,13,Other
+45,Sugarcane,13,Other
+46,Sweet Potatoes,13,Other
+47,Misc Vegs & Fruits,13,Other
+48,Watermelons,13,Other
+49,Onions,13,Other
+50,Cucumbers,13,Other
+51,Chick Peas,13,Other
+52,Lentils,13,Other
+53,Peas,13,Other
+54,Tomatoes,13,Other
+55,Caneberries,13,Other
+56,Hops,13,Other
+57,Herbs,13,Other
+58,Clover/Wildflowers,13,Other
+59,Sod/Grass Seed,13,Other
+60,Switchgrass,13,Other
+61,Fallow/Idle Cropland,10,Fallow and idle cropland
+62,Pasture/Grass,13,Other
+63,Forest,13,Other
+64,Shrubland,13,Other
+65,Barren,13,Other
+66,Cherries,13,Other
+67,Peaches,13,Other
+68,Apples,13,Other
+69,Grapes,13,Other
+70,Christmas Trees,13,Other
+71,Other Tree Crops,13,Other
+72,Citrus,13,Other
+74,Pecans,13,Other
+75,Almonds,13,Other
+76,Walnuts,13,Other
+77,Pears,13,Other
+81,Clouds/No Data,0,No data
+82,Developed,13,Other
+83,Water,13,Other
+87,Wetlands,13,Other
+88,Nonag/Undefined,13,Other
+92,Aquaculture,13,Other
+111,Open Water,7,Open water
+112,Perennial Ice/Snow,13,Other
+121,Developed/Open Space,6,Developed and barren
+122,Developed/Low Intensity,6,Developed and barren
+123,Developed/Med Intensity,6,Developed and barren
+124,Developed/High Intensity,6,Developed and barren
+131,Barren,6,Developed and barren
+141,Deciduous Forest,2,Forest
+142,Evergreen Forest,2,Forest
+143,Mixed Forest,2,Forest
+152,Shrubland,1,Natural vegetation
+176,Grassland/Pasture,1,Natural vegetation
+190,Woody Wetlands,5,Wetlands
+195,Herbaceous Wetlands,5,Wetlands
+204,Pistachios,13,Other
+205,Triticale,13,Other
+206,Carrots,13,Other
+207,Asparagus,13,Other
+208,Garlic,13,Other
+209,Cantaloupes,13,Other
+210,Prunes,13,Other
+211,Olives,13,Other
+212,Oranges,13,Other
+213,Honeydew Melons,13,Other
+214,Broccoli,13,Other
+215,Avocados,13,Other
+216,Peppers,13,Other
+217,Pomegranates,13,Other
+218,Nectarines,13,Other
+219,Greens,13,Other
+220,Plums,13,Other
+221,Strawberries,13,Other
+222,Squash,13,Other
+223,Apricots,13,Other
+224,Vetch,13,Other
+225,Dbl Crop WinWht/Corn,13,Other
+226,Dbl Crop Oats/Corn,13,Other
+227,Lettuce,13,Other
+228,Dbl Crop Triticale/Corn,13,Other
+229,Pumpkins,13,Other
+230,Dbl Crop Lettuce/Durum Wht,13,Other
+231,Dbl Crop Lettuce/Cantaloupe,13,Other
+232,Dbl Crop Lettuce/Cotton,13,Other
+233,Dbl Crop Lettuce/Barley,13,Other
+234,Dbl Crop Durum Wht/Sorghum,13,Other
+235,Dbl Crop Barley/Sorghum,13,Other
+236,Dbl Crop WinWht/Sorghum,13,Other
+237,Dbl Crop Barley/Corn,13,Other
+238,Dbl Crop WinWht/Cotton,13,Other
+239,Dbl Crop Soybeans/Cotton,13,Other
+240,Dbl Crop Soybeans/Oats,13,Other
+241,Dbl Crop Corn/Soybeans,13,Other
+242,Blueberries,13,Other
+243,Cabbage,13,Other
+244,Cauliflower,13,Other
+245,Celery,13,Other
+246,Radishes,13,Other
+247,Turnips,13,Other
+248,Eggplants,13,Other
+249,Gourds,13,Other
+250,Cranberries,13,Other
+254,Dbl Crop Barley/Soybeans,13,Other

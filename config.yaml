@@ -1,0 +1,120 @@
+# Configuration shared by the evaluation framework (hlseval) and the map production (cropmap)
+# Paper 1, foundation model crop maps in the watersheds of Iowa
+project: paper1_hls_prithvi_iowa
+years: [2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]
+train_year: 2022                 # year of the fine-tuning labels of the released model (null for maps trained on other years)
+
+paths:
+  work: ../work                  # large rasters and tables. Override with the environment variable HLSEVAL_WORK
+  data: data                     # small files shipped with the code
+  # folders that hold maps made outside this repository. Every file named pred_<year>.tif below them is
+  # mosaicked by scripts/02_prepare_grid.py --what pred (used for the six-basin runs of 2026)
+  predictions:
+    - ../../Prithvi_crop_classification/data/basins
+  cdl_raw: cdl_raw               # national CDL zip files and extracted rasters
+  ref: ref                       # benchmark on the evaluation grid
+  pred: pred                     # maps on the evaluation grid (products/<product>/pred when a product is set)
+  units: units                   # unit rasters and tables
+  tables: tables                 # results as tables (products/<product>/tables when a product is set)
+  figures: figures               # figures of the paper
+  inputs: tables                 # input tables shared by all products: county acreage, predictors
+  hls: hls                       # HLS stacks on the evaluation grid (stack_<year>.tif, obs_<year>.tif)
+  hls_raw: hls_raw               # downloaded HLS granules, deleted after stacking unless hls.keep_raw
+  chips: chips                   # chip index and splits
+  public_chips: public_chips     # HLS multi-temporal crop classification dataset (CONUS, 2022)
+  checkpoints: checkpoints       # released checkpoints
+  runs: runs                     # one folder per training run
+
+grid:
+  crs: "EPSG:5070"
+  res: 30
+  block: 2048                    # processing window in pixels
+
+cdl:
+  base_url: "https://www.nass.usda.gov/sites/default/files/Research_and_Science/Cropland/Release/datasets"
+  # file names as listed on the NASS release page on 20 November 2026
+  cdl_30m: "{year}_30m_cdls.zip"
+  cdl_10m: "{year}_10m_cdls.zip"            # 2024 and 2025 only
+  confidence:
+    2018: "2018_30m_confidence_layer.zip"
+    2019: "2019_30m_confidence_layer.zip"
+    2020: "2020_30m_confidence_layer.zip"
+    2021: "2021_30m_Confidence_Layer.zip"
+    2022: "2022_30m_Confidence_Layer.zip"
+    2023: "2023_30m_Confidence_Layer.zip"
+    2024: "https://storage.googleapis.com/temp_cdl_share/2024_10m_confidence_layer.zip"
+
+hls:
+  short_name: HLSS30             # Sentinel-2 part of HLS, as in the fine-tuning dataset
+  version: "2.0"
+  bands: [B02, B03, B04, B8A, B11, B12]
+  # early, middle and late growing season (month-day), one scene per window and tile
+  windows:
+    - ["05-01", "05-31"]
+    - ["07-01", "07-31"]
+    - ["08-25", "09-25"]
+  cloud_pref: 30                 # prefer granules at or below this cloud cover (percent)
+  min_coverage: 90               # a granule fills its tile when its spatial coverage is at least this (percent)
+  max_fill: 2                    # extra granules of other dates used to fill the gaps of the first one
+  domain_buffer_m: 3360          # pixels farther than this from the domain are not stored (112 pixels of context)
+  nodata: -9999
+  keep_raw: false                # keep the downloaded granules after stacking (needs a few hundred GB)
+
+chips:
+  size: 224
+  min_valid: 0.90                # share of the chip with valid reflectance at the three dates
+  min_domain: 0.50               # share of the chip inside the domain
+
+classes:                          # the 13 classes of the model
+  1: Natural vegetation
+  2: Forest
+  3: Corn
+  4: Soybeans
+  5: Wetlands
+  6: Developed and barren
+  7: Open water
+  8: Winter wheat
+  9: Alfalfa
+  10: Fallow and idle cropland
+  11: Cotton
+  12: Sorghum
+  13: Other
+
+legends:                          # merged legends: new class -> list of the 13 classes
+  L13: {1: [1], 2: [2], 3: [3], 4: [4], 5: [5], 6: [6], 7: [7], 8: [8], 9: [9], 10: [10], 11: [11], 12: [12], 13: [13]}
+  L6:
+    Corn: [3]
+    Soybean: [4]
+    Other crops: [8, 9, 10, 11, 12, 13]
+    Grass and wetlands: [1, 5]
+    Forest: [2]
+    Developed and water: [6, 7]
+  L3:
+    Corn: [3]
+    Soybean: [4]
+    Other: [1, 2, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  L2:
+    Row crop: [3, 4]
+    Other: [1, 2, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+
+thresholds:
+  cdl_confidence: 90             # reference subset R2
+  field_erosion_px: 1            # reference subset R3
+  fitness_rmse: 5.0              # percentage points, row crop fraction
+  fitness_bias: 2.0
+  snr_change: 2.0
+
+scales:
+  blocks_px: [3, 10, 33, 100, 333, 1000]   # 90 m, 300 m, 1 km, 3 km, 10 km, 30 km
+  min_valid_share: 0.9           # a block or unit is used when at least this share is valid in both maps
+
+bootstrap:
+  n: 1000
+  block_level: huc10
+  seed: 20261120
+
+compare:                         # paired comparison of map products (scripts/31_compare_products.py)
+  margin: 3.0                    # equivalence margin in points of F1 (and of fraction RMSE in percentage points)
+  level: 0.90                    # two-sided interval that corresponds to two one-sided tests at 5%
+
+focus_basins: six_upstream_basins.gpkg   # optional, path relative to data or absolute

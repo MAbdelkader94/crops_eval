@@ -1,0 +1,129 @@
+"""Train and map the runs of the experiment matrix, one after the other.
+
+Every step looks at what exists on disk and does only what is missing, so the queue can be stopped
+and started again at any time, also with a time budget (--max-hours) that fits an interactive session.
+"""
+import time
+
+import pandas as pd
+
+from . import runs
+from .common import read_json
+
+
+def train_one(cfg, run, max_hours=0, device=None, log=print):
+    """Train a run. Returns 'done', 'stopped' or 'n/a' (a released checkpoint has no training)."""
+    if run["family"] == "released":
+        return "n/a"
+    if run["family"] == "lgbm":
+        from . import lgbm
+        return lgbm.train_run(cfg, run, log=log)
+    from . import train
+    return train.train_run(cfg, run, max_hours=max_hours, device=device, log=log)
+
+
+def missing_maps(cfg, run, product, years=None, overwrite=False):
+    """Years that this run has to map and that have no map yet."""
+    from .predict import years_of_run
+    todo = [y for y in years_of_run(run, product) if years is None or y in years]
+    return [y for y in todo if overwrite or not runs.map_path(cfg, run["product_id"], y).exists()]
+
+
+def predict_one(cfg, run, product, exp, years=None, device=None, overwrite=False, deadline=None, log=print):
+    """Write the maps of a run that are missing. Returns True when none is left."""
+    from . import predict
+    todo = missing_maps(cfg, run, product, years, overwrite)
+    predictor, left = None, 0
+    for y in todo:
+        if not cfg.path("hls", f"stack_{y}.tif").exists():
+            log(f"{run['product_id']} {y}: no HLS stack, map skipped")
+            left += 1
+            continue
+        if deadline and time.time() > deadline:
+            return False
+        predictor = predictor or predict.load_predictor(cfg, run, device)
+        predict.predict_year(cfg, run, y, runs.map_path(cfg, run["product_id"], y), predictor=predictor, log=log)
+        predict.write_product_yaml(cfg, product, exp)
+    return left == 0
+
+
+def drop_weights(cfg, run, product, log=print):
+    """Delete the weights of a network once all its maps exist. The record of the run is kept.
+
+    The weights of the large encoders take more than 1 GB per run. The maps are what the evaluation
+    needs, and a run can be trained again from its record when its weights are needed.
+    """
+    from .common import write_json
+    from .predict import years_of_run
+    rd = runs.run_dir(cfg, run["run_id"])
+    f = rd / "best.pt"
+    if not f.exists() or not all(runs.map_path(cfg, run["product_id"], y).exists() for y in years_of_run(run, product)):
+        return False
+    size = f.stat().st_size / 1e9
+    status = read_json(rd / "status.json", {})
+    status["weights"] = "dropped"
+    write_json(rd / "status.json", status)
+    f.unlink()
+    log(f"{run['run_id']}: weights deleted ({size:.1f} GB)")
+    return True
+
+
+def status_table(cfg, all_runs, prods):
+    """One row per run: state of the training and maps written."""
+    rows = []
+    for r in all_runs:
+        p = prods[r["product_id"]]
+        from .predict import years_of_run
+        ys = years_of_run(r, p)
+        done = sum(runs.map_path(cfg, r["product_id"], y).exists() for y in ys)
+        s = read_json(runs.run_dir(cfg, r["run_id"]) / "status.json", {}) or {}
+        best = s.get("best")
+        rows.append(dict(tier=r["tier"], run_id=r["run_id"], train=runs.train_status(cfg, r), epoch=s.get("epoch", ""),
+                         best="" if best is None else f"{best:.3f}", hours=s.get("hours", ""), maps=f"{done}/{len(ys)}"))
+    return pd.DataFrame(rows)
+
+
+def product_table(cfg, prods):
+    """One row per product: maps written and whether the evaluation tables exist."""
+    from pathlib import Path
+    rows = []
+    for pid, p in prods.items():
+        base = Path(cfg["paths"]["work"]) / "products" / pid
+        done = sum(runs.map_path(cfg, pid, y).exists() for y in p["years"])
+        rows.append(dict(product_id=pid, tier=p["tier"], maps=f"{done}/{len(p['years'])}",
+                         evaluated="yes" if (base / "tables" / "confusion_huc12.parquet").exists() else ""))
+    return pd.DataFrame(rows)
+
+
+def run_queue(cfg, exp, selected, prods, max_hours=0, device=None, do_train=True, do_predict=True, years=None,
+              drop=False, log=print):
+    """Train and map the selected runs in order. Returns the number of runs that are not finished."""
+    t0 = time.time()
+    deadline = t0 + max_hours * 3600 if max_hours else None
+    open_runs = 0
+    for k, run in enumerate(selected):
+        if deadline and time.time() > deadline:
+            log(f"time budget reached, {len(selected) - k} runs not started. Run the same command again to continue.")
+            return open_runs + len(selected) - k
+        state = runs.train_status(cfg, run)
+        if do_train and state not in ("done", "n/a"):
+            left = max((deadline - time.time()) / 3600, 0.01) if deadline else 0
+            try:
+                state = train_one(cfg, run, max_hours=left, device=device, log=log)
+            except Exception as e:  # noqa: BLE001  one failed run must not stop the queue
+                log(f"{run['run_id']}: FAILED in training: {type(e).__name__}: {e}")
+                open_runs += 1
+                continue
+        if state not in ("done", "n/a"):
+            open_runs += 1
+            continue
+        if do_predict:
+            try:
+                if not predict_one(cfg, run, prods[run["product_id"]], exp, years, device, deadline=deadline, log=log):
+                    open_runs += 1
+                elif drop and years is None:
+                    drop_weights(cfg, run, prods[run["product_id"]], log=log)
+            except Exception as e:  # noqa: BLE001
+                log(f"{run['run_id']}: FAILED in mapping: {type(e).__name__}: {e}")
+                open_runs += 1
+    return open_runs

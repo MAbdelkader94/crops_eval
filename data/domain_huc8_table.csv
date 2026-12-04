@@ -1,0 +1,58 @@
+huc8,name,areasqkm,states,huc2,intersects_iowa,n_train_chips,n_val_chips
+07020009,Blue Earth,4054.3,"IA,MN",07,True,0,0
+07040008,Root,4310.2,"IA,MN",07,True,0,2
+07060001,Coon-Yellow,3688.7,"IA,MN,WI",07,True,0,1
+07060002,Upper Iowa,2588.7,"IA,MN",07,True,2,0
+07060003,Grant-Little Maquoketa,2899.6,"IA,WI",07,True,2,2
+07060004,Turkey,4387.2,IA,07,True,2,1
+07060005,Apple-Plum,3849.8,"IA,IL,WI",07,True,6,1
+07060006,Maquoketa,4844.0,IA,07,True,3,0
+07080101,Copperas-Duck,2568.5,"IA,IL",07,True,7,1
+07080102,Upper Wapsipinicon,4060.5,"IA,MN",07,True,1,1
+07080103,Lower Wapsipinicon,2541.8,IA,07,True,2,1
+07080104,Flint-Henderson,6257.4,"IA,IL,MO",07,True,6,2
+07080105,South Skunk,4774.8,IA,07,True,3,1
+07080106,North Skunk,2259.6,IA,07,True,3,0
+07080107,Skunk,4231.1,IA,07,True,5,3
+07080201,Upper Cedar,4363.0,"IA,MN",07,True,3,0
+07080202,Shell Rock,2797.8,"IA,MN",07,True,4,0
+07080203,Winnebago,1783.0,"IA,MN",07,True,0,0
+07080204,West Fork Cedar,2230.3,IA,07,True,0,0
+07080205,Middle Cedar,6259.6,IA,07,True,6,1
+07080206,Lower Cedar,2846.0,IA,07,True,2,1
+07080207,Upper Iowa,3771.0,IA,07,True,0,0
+07080208,Middle Iowa,4292.4,IA,07,True,7,3
+07080209,Lower Iowa,4366.1,IA,07,True,13,2
+07100001,Des Moines Headwaters,3231.2,MN,07,False,1,0
+07100002,Upper Des Moines,2786.7,"IA,MN",07,True,3,0
+07100003,East Fork Des Moines,3385.6,"IA,MN",07,True,1,0
+07100004,Middle Des Moines,4468.9,IA,07,True,5,0
+07100005,Boone,2352.9,IA,07,True,0,0
+07100006,North Raccoon,6399.5,IA,07,True,3,0
+07100007,South Raccoon,2944.5,IA,07,True,2,0
+07100008,Lake Red Rock,6326.3,IA,07,True,7,1
+07100009,Lower Des Moines,5547.0,"IA,MO",07,True,5,2
+07110001,Bear-Wyaconda,4471,"IA,IL,MO",07,True,13,3
+07110002,North Fabius,2372.0,"IA,MO",07,True,5,3
+10170203,Lower Big Sioux,8854.5,"IA,MN,NE,SD",10,True,3,2
+10170204,Rock,4364.4,"IA,MN",10,True,0,0
+10230001,Blackbird-Soldier,4166.7,"IA,NE,SD",10,True,2,0
+10230002,Floyd,2372.8,IA,10,True,0,0
+10230003,Little Sioux,7318.4,"IA,MN",10,True,6,3
+10230004,Monona-Harrison Ditch,2502.5,IA,10,True,0,0
+10230005,Maple,1916.4,IA,10,True,0,0
+10230006,Big Papillion-Mosquito,2884.8,"IA,NE",10,True,2,1
+10230007,Boyer,3082.0,IA,10,True,0,0
+10240001,Keg-Weeping Water,2178.6,"IA,MO,NE",10,True,1,0
+10240002,West Nishnabotna,4277.5,IA,10,True,0,0
+10240003,East Nishnabotna,2975.2,IA,10,True,1,0
+10240004,Nishnabotna,453.3,"IA,MO,NE",10,True,0,0
+10240005,Tarkio-Wolf,4405.3,"IA,KS,MO,NE",10,True,2,2
+10240009,West Nodaway,2059.1,IA,10,True,2,0
+10240010,Nodaway,2588.2,"IA,MO",10,True,2,1
+10240012,Platte,4310.5,"IA,MO",10,True,11,3
+10240013,One Hundred and Two,2011.5,"IA,MO",10,True,4,1
+10280101,Upper Grand,8613.9,"IA,MO",10,True,1,1
+10280102,Thompson,5701.2,"IA,MO",10,True,1,1
+10280103,Lower Grand,6114.3,"IA,MO",10,True,1,1
+10280201,Upper Chariton,3502.3,"IA,MO",10,True,2,0
