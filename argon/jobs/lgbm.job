@@ -1,0 +1,23 @@
+#!/bin/bash
+# The LightGBM runs (pixel baseline): training and maps on CPU cores, no GPU needed.
+# The words after the file name go to scripts/22_run_queue.py:
+#
+#     qsub argon/jobs/lgbm.job --tier t1 t2
+#     qsub argon/jobs/lgbm.job --tier x_dates x_budget
+#
+# Result: logs/lgbm.o<job number>, last line "N of N runs finished". Can be submitted again: runs that are
+# done are not done again.
+#$ -S /bin/bash
+#$ -cwd
+#$ -j y
+#$ -o logs/
+#$ -N lgbm
+#$ -q IFC
+#$ -pe smp 32
+source argon/env.sh || exit 1
+echo "node $(hostname)   job $JOB_ID   slots $NSLOTS   $(date)"
+echo "python scripts/22_run_queue.py --only lgbm $*"
+python scripts/22_run_queue.py --only lgbm "$@"
+code=$?
+echo "LGBM JOB ENDED (exit code $code)   $(date)"
+exit $code

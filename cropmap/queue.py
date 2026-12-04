@@ -3,12 +3,44 @@
 Every step looks at what exists on disk and does only what is missing, so the queue can be stopped
 and started again at any time, also with a time budget (--max-hours) that fits an interactive session.
 """
+import os
+import subprocess
 import time
 
 import pandas as pd
 
 from . import runs
 from .common import read_json
+
+
+def job_alive(job_id):
+    """True when the scheduler of the cluster (Grid Engine, qstat) still knows the job."""
+    try:
+        return subprocess.run(["qstat", "-j", str(job_id)], capture_output=True, timeout=120).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def claim(cfg, run, job_id=None, alive=None):
+    """Reserve a run for this batch job. Returns the id of another live job that holds it, else None.
+
+    Two jobs that select the same run would write to the same folder. A batch job has an id (JOB_ID):
+    the first job that reaches a run writes its id to <run>/claim.txt, and a second job leaves the run
+    alone as long as the first is known to the scheduler. The claim of a job that ended does not block,
+    and neither does the claim of the same job after it was interrupted and started again. Outside a
+    batch job nothing is reserved.
+    """
+    job_id = str(job_id or os.environ.get("JOB_ID") or "")
+    if not job_id:
+        return None
+    f = runs.run_dir(cfg, run["run_id"]) / "claim.txt"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    if f.exists():
+        other = f.read_text().strip()
+        if other and other != job_id and (alive or job_alive)(other):
+            return other
+    f.write_text(job_id)
+    return None
 
 
 def train_one(cfg, run, max_hours=0, device=None, log=print):
@@ -105,6 +137,11 @@ def run_queue(cfg, exp, selected, prods, max_hours=0, device=None, do_train=True
         if deadline and time.time() > deadline:
             log(f"time budget reached, {len(selected) - k} runs not started. Run the same command again to continue.")
             return open_runs + len(selected) - k
+        other = claim(cfg, run)
+        if other:
+            log(f"{run['run_id']}: job {other} is working on it, left alone")
+            open_runs += 1
+            continue
         state = runs.train_status(cfg, run)
         if do_train and state not in ("done", "n/a"):
             left = max((deadline - time.time()) / 3600, 0.01) if deadline else 0

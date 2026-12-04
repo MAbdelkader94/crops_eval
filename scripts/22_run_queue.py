@@ -10,6 +10,7 @@ What exists is not done again, so the same command can be repeated until nothing
     python scripts/22_run_queue.py --tier t2 --dry-run            # what would be done
 
 Without --tier, all tiers that are not marked optional are taken, in the order of experiments.yaml.
+With --tier, the tiers are done in the order they are given.
 """
 import argparse
 import sys
@@ -47,6 +48,8 @@ def main():
         sys.exit(f"unknown tier {unknown}. Tiers: {list(exp['tiers'])}")
     listing = (a.list or a.products) and not a.tier
     selected = runs.expand(exp, cfg["years"], tiers=list(exp["tiers"]) if listing else a.tier)
+    if a.tier:
+        selected.sort(key=lambda r: a.tier.index(r["tier"]))      # tiers in the order they were given
     if a.only:
         selected = [r for r in selected if a.only in r["run_id"]]
     prods = runs.products(runs.expand(exp, cfg["years"], tiers=list(exp["tiers"])), cfg["years"])

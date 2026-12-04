@@ -203,4 +203,6 @@ tiers can be added or dropped without touching them.
 2. Selection metric of the checkpoint: mean IoU of the 13 classes (default) or F1 of corn and soybean.
 3. Equivalence margin: 3 points (default).
 4. Whether the TerraMind result goes in the main text or in the supplement.
-5. Storage on IDAS (see `idas/README.md`).
+5. Whether the weights of the extra runs are kept. The experiment runs on the Argon cluster with the data
+   on a storage share (see `argon/README.md`). The guide deletes the weights of the extra tiers after
+   mapping (`--drop-weights`) and keeps those of `t1` and `t2`.

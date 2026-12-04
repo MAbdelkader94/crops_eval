@@ -1,0 +1,20 @@
+#!/bin/bash
+# Steps 00 to 02: units of analysis, benchmark (Cropland Data Layer) and unit rasters. CPU, needs the internet.
+#
+#     qsub argon/jobs/prepare.job
+#
+# Result: logs/prepare.o<job number>, last line PREPARE DONE. Can be submitted again: what exists is kept.
+#$ -S /bin/bash
+#$ -cwd
+#$ -j y
+#$ -o logs/
+#$ -N prepare
+#$ -q IFC
+#$ -pe smp 16
+source argon/env.sh || exit 1
+set -e
+echo "node $(hostname)   job $JOB_ID   $(date)"
+python scripts/00_build_domain.py
+python scripts/01_prepare_cdl.py --years 2018-2025
+python scripts/02_prepare_grid.py --what units
+echo "PREPARE DONE   $(date)"

@@ -1,0 +1,25 @@
+#!/bin/bash
+# Steps 03 to 09 for every product that has maps, then the comparison of the products. CPU.
+# The words after the file name go to scripts/30_evaluate_product.py --all:
+#
+#     qsub argon/jobs/evaluate.job                      products that were not evaluated yet, all steps
+#     qsub argon/jobs/evaluate.job --steps 03,04        confusion tables and metrics only (fast)
+#     qsub argon/jobs/evaluate.job --redo               every product again (after new years were mapped)
+#
+# Result: logs/evaluate.o<job number>, last line EVALUATE DONE, tables in work/products/<product>/tables
+# and work/comparisons.
+#$ -S /bin/bash
+#$ -cwd
+#$ -j y
+#$ -o logs/
+#$ -N evaluate
+#$ -q IFC
+#$ -pe smp 16
+source argon/env.sh || exit 1
+echo "node $(hostname)   job $JOB_ID   $(date)"
+python scripts/30_evaluate_product.py --all "$@"
+code=$?
+python scripts/31_compare_products.py --ref released-released_v1 \
+    || echo "(no paired comparison yet: it needs the product of the released model and one other product)"
+echo "EVALUATE DONE (exit code of the evaluation $code)   $(date)"
+exit $code

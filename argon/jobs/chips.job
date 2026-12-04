@@ -1,0 +1,18 @@
+#!/bin/bash
+# Step 11: the table of all chips (labels, valid pixels, dates) for the years that have an HLS stack. CPU.
+#
+#     qsub argon/jobs/chips.job
+#
+# Result: logs/chips.o<job number>, last line CHIPS DONE. Submit it again after new years were built.
+#$ -S /bin/bash
+#$ -cwd
+#$ -j y
+#$ -o logs/
+#$ -N chips
+#$ -q IFC
+#$ -pe smp 8
+source argon/env.sh || exit 1
+set -e
+echo "node $(hostname)   job $JOB_ID   $(date)"
+python scripts/11_chip_index.py
+echo "CHIPS DONE   $(date)"

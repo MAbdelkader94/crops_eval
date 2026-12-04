@@ -1,5 +1,6 @@
 # Map production (cropmap, steps 10 to 31), on top of requirements.txt.
-# Install PyTorch first, with the build that matches the GPU driver of the machine (see idas/setup_env.sh).
+# On Argon everything is installed by argon/setup_env.sh. Elsewhere, install PyTorch first, with the build
+# that matches the GPU driver of the machine.
 torch>=2.3                          # tested with 2.15.0 (CPU build, tests only)
 torchvision>=0.18                   # 0.29.2
 terratorch==1.2.14                  # Prithvi-EO 1.0 and 2.0, TerraMind, decoders. Pinned: the builders use its factory arguments

@@ -12,8 +12,11 @@ The repository has two parts.
   several models under one recipe, wall-to-wall prediction, and the paired comparison of the products.
 
 The experiment is described in [docs/experiment_design.md](docs/experiment_design.md). The runs are
-listed in [experiments.yaml](experiments.yaml), the settings in [config.yaml](config.yaml). Notes
-for the University of Iowa IDAS service are in [idas/README.md](idas/README.md).
+listed in [experiments.yaml](experiments.yaml), the settings in [config.yaml](config.yaml).
+
+The experiment is run on Argon, the cluster of the University of Iowa. **[argon/README.md](argon/README.md)
+gives every command in order**: log in, set up, configure, test, submit the jobs, check them, results.
+Notes for interactive work on the IDAS service are in [idas/README.md](idas/README.md).
 
 ## Runs and products
 
@@ -60,18 +63,18 @@ made elsewhere (the six-basin maps of 2026) become a product with
 
 ## Start
 
+On Argon, follow [argon/README.md](argon/README.md). On a laptop, for the tests only (no GPU, no download):
+
 ```bash
-pip install -r requirements.txt -r requirements-train.txt     # see idas/setup_env.sh for the GPU build of PyTorch
-python -m pytest tests -q                                     # about 4 minutes on a laptop, no GPU, no download
+pip install -r requirements.txt -r requirements-train.txt
+python -m pytest tests -q                                     # about 4 minutes
 python tests/synthetic_pipeline.py                            # the whole chain on a synthetic landscape
 python scripts/22_run_queue.py --list                         # all runs of the experiment
 ```
 
-The order of work on real data is in [idas/README.md](idas/README.md).
-
 ## What has been tested, and what has not
 
-Tested on a laptop (Windows, Python 3.12, CPU), 54 tests:
+Tested on a laptop (Windows, Python 3.12, CPU), 59 tests:
 
 - the experiment matrix: names, folds, held-out blocks, products
 - the splits: no chip of the test year or of the test subbasins in training or validation, validation
@@ -88,9 +91,12 @@ Tested on a laptop (Windows, Python 3.12, CPU), 54 tests:
 - steps 03 to 09 in product mode, for a product with and without a fine-tuning year (run by hand on
   the synthetic demonstration `tests/synthetic_demo.py`, not part of the test suite)
 - two products with identical maps compare as equal
+- two batch jobs that select the same run: the second leaves it to the first
 
 Not tested, because it needs the cluster or an account:
 
+- the setup script and the job files of `argon/`: written from the documentation of Argon and checked for
+  syntax, not run on the cluster
 - search and download of HLS from Earthdata (step 10), and the size and time of a full year
 - the download and the layout of the public chips (step 12), written from the dataset page
 - training and mapping on a GPU, mixed precision, the memory needed by each encoder with the batch
@@ -116,6 +122,7 @@ cropmap/               map production library
 scripts/               numbered steps
 data/                  small inputs: domain, class crosswalk, chips of 2022, spatial blocks
 docs/                  experiment design
-idas/                  setup on IDAS
+argon/                 setup, job files and step-by-step guide for the Argon cluster
+idas/                  notes for the IDAS service
 tests/                 tests and two synthetic demonstrations
 ```

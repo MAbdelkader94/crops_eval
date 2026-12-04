@@ -1,5 +1,9 @@
 # Running on IDAS
 
+The experiment is run on the Argon cluster: see [argon/README.md](../argon/README.md). IDAS gives
+interactive sessions and a home folder of 100 GB, which the full experiment does not fit in. This page is
+kept for interactive work (a look at results, a single small run).
+
 IDAS gives an interactive session (terminal and notebooks) and, in a GPU session, one or more GPUs.
 Sessions end, so every long step of this repository can be stopped and started again with the same
 command. Nothing here needs a notebook: open a terminal in the session and run the scripts.

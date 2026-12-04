@@ -1,0 +1,24 @@
+#!/bin/bash
+# Step 10: the HLS stack of one year (search, download, mosaic on the evaluation grid). CPU, needs the
+# internet and the Earthdata login (~/.netrc). One task per year, at most four years at the same time.
+#
+#     qsub -t 2023 argon/jobs/hls.job          one year
+#     qsub argon/jobs/hls.job                  all years, 2018 to 2025
+#
+# Result: logs/hls.o<job number>.<year>, last line HLS <year> DONE. A year that stopped continues where it
+# stopped when the job is submitted again, a year that is complete is not built again.
+#$ -S /bin/bash
+#$ -cwd
+#$ -j y
+#$ -o logs/
+#$ -N hls
+#$ -q IFC
+#$ -pe smp 8
+#$ -t 2018-2025
+#$ -tc 4
+source argon/env.sh || exit 1
+set -e
+year="$SGE_TASK_ID"
+echo "node $(hostname)   job $JOB_ID   year $year   $(date)"
+python scripts/10_hls_stacks.py --years "$year"
+echo "HLS $year DONE   $(date)"

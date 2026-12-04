@@ -1,0 +1,20 @@
+#!/bin/bash
+# Step 12: the public fine-tuning chips of 2022 (11 GB from Hugging Face). CPU, needs the internet.
+# Needed by tier t1 only.
+#
+#     qsub argon/jobs/public_chips.job
+#
+# Result: logs/public_chips.o<job number>, last line PUBLIC CHIPS DONE.
+#$ -S /bin/bash
+#$ -cwd
+#$ -j y
+#$ -o logs/
+#$ -N public_chips
+#$ -q IFC
+#$ -pe smp 4
+source argon/env.sh || exit 1
+set -e
+echo "node $(hostname)   job $JOB_ID   $(date)"
+python scripts/12_public_chips.py
+python scripts/12_public_chips.py --check
+echo "PUBLIC CHIPS DONE   $(date)"

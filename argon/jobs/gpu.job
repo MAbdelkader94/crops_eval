@@ -1,0 +1,41 @@
+#!/bin/bash
+# Training and maps of the networks on one GPU. The words after the file name go to
+# scripts/22_run_queue.py:
+#
+#     qsub argon/jobs/gpu.job --tier pilot
+#     qsub -N unet argon/jobs/gpu.job --tier t1 t2 --only unet
+#     qsub -N p300 -q UI-GPU argon/jobs/gpu.job --tier t1 t2 --only prithvi_v2_300
+#
+# Result: logs/<name>.o<job number>, last line "N of N runs finished".
+#
+# Queue. The default is all.q: every GPU of the cluster, several of your jobs can run at the same time,
+# but a job can be interrupted when the owner of the node needs it. The scheduler then starts the job
+# again by itself (-ckpt user) and the job continues from the last finished epoch. With -q UI-GPU a job
+# is never interrupted, but only one of your jobs runs at a time.
+#
+# GPU. Any GPU with at least 16 GB of memory: the old cards with 11 or 12 GB are excluded below.
+#$ -S /bin/bash
+#$ -cwd
+#$ -j y
+#$ -o logs/
+#$ -N gpu
+#$ -q all.q
+#$ -pe smp 12
+#$ -l gpu=true
+#$ -l gpu_k80=false
+#$ -l gpu_1080ti=false
+#$ -l gpu_2080ti=false
+#$ -l gpu_titanv=false
+#$ -l gpu_titanv_jhh=false
+#$ -ckpt user
+source argon/env.sh || exit 1
+echo "node $(hostname)   queue $QUEUE   job $JOB_ID   slots $NSLOTS   $(date)"
+if [ "${RESTARTED:-0}" = 1 ]; then
+    echo "this job was interrupted and started again: it continues where it stopped"
+fi
+nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
+echo "python scripts/22_run_queue.py $*"
+python scripts/22_run_queue.py "$@"
+code=$?
+echo "GPU JOB ENDED (exit code $code)   $(date)"
+exit $code

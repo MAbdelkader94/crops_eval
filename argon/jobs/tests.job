@@ -1,0 +1,15 @@
+#!/bin/bash
+# The tests of the repository on a CPU node (about 10 minutes, no GPU, no download).
+#
+#     qsub argon/jobs/tests.job
+#
+# Result: logs/tests.o<job number>, last line like "59 passed".
+#$ -S /bin/bash
+#$ -cwd
+#$ -j y
+#$ -o logs/
+#$ -N tests
+#$ -q IFC
+#$ -pe smp 8
+source argon/env.sh || exit 1
+python -m pytest tests -q

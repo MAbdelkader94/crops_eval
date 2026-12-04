@@ -7,6 +7,10 @@ __pycache__/
 .ipynb_checkpoints/
 *.egg-info/
 
+# logs of the batch jobs
+logs/*
+!logs/.gitkeep
+
 # data that is rebuilt by the scripts (large)
 work/
 data/units_huc10.geojson
