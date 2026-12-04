@@ -11,11 +11,17 @@ on a laptop without a GPU.
     python tests/synthetic_pipeline.py --out some/folder
 """
 import argparse
+import os
 import json
 import shutil
 import subprocess
 import sys
 import tempfile
+
+# On the cluster argon/env.sh sets the real work folder. It must not replace the synthetic one.
+os.environ.pop("HLSEVAL_WORK", None)
+os.environ.pop("HLSEVAL_PRODUCT", None)
+
 from pathlib import Path
 
 import numpy as np
