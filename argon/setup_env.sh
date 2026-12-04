@@ -76,27 +76,14 @@ else
 fi
 python -m pip install --prefer-binary -r requirements.txt -r requirements-train.txt
 
-say "4/4 Check"
-python - <<'EOF'
-import importlib
-import sys
-
-print("python", sys.version.split()[0])
-bad = []
-for name in ("numpy", "pandas", "pyarrow", "rasterio", "geopandas", "sklearn", "matplotlib", "torch", "torchvision",
-             "terratorch", "segmentation_models_pytorch", "lightgbm", "earthaccess", "huggingface_hub"):
-    try:
-        m = importlib.import_module(name)
-        print(f"  {name:28s} {getattr(m, '__version__', '')}")
-    except Exception as e:  # noqa: BLE001
-        bad.append(name)
-        print(f"  {name:28s} FAILED  {type(e).__name__}: {e}")
-if "torch" not in bad:
-    import torch
-    print(f"  PyTorch is built for CUDA {torch.version.cuda}. A login node has no GPU: the GPU is checked by the job check_gpu.")
-if bad:
-    sys.exit("packages that cannot be imported: " + ", ".join(bad))
-EOF
+say "4/4 Check (every package is loaded once, a few minutes)"
+if ! python argon/import_check.py; then
+    echo
+    echo "The packages are installed, but not all of them load on this node."
+    echo "Run:   bash argon/diagnose.sh   and send the file $ROOT/diagnose.log"
+    false
+fi
+python -c "import torch; print(f'PyTorch {torch.__version__} is built for CUDA {torch.version.cuda}. A login node has no GPU: the GPU is checked by the job check_gpu.')"
 
 mkdir -p "$ROOT/work" "$ROOT/hf_cache" "$REPO/logs"
 trap - ERR

@@ -81,6 +81,17 @@ If the connection drops, or the last line is `SETUP FAILED`: log in again, go ba
 (section 8) and run the same command again. It keeps what is already installed. If it fails twice, send
 the file `/Dedicated/lss-nasa-nfews/crops_paper1/setup_env.log`.
 
+The last step of the setup (`4/4 Check`) loads every package once. If it says `CRASHED` or `FAILED` for a
+package, or `Segmentation fault`, the packages are installed but one of them does not work on Argon. Run
+the diagnosis, which changes nothing and takes 5 to 20 minutes:
+
+```bash
+bash argon/diagnose.sh
+```
+
+and send the file `/Dedicated/lss-nasa-nfews/crops_paper1/diagnose.log`. To see it on the screen:
+`cat ../diagnose.log`.
+
 **2.4 Switch the environment on:**
 
 ```bash
@@ -172,7 +183,7 @@ When it is finished:
 tail -n 3 logs/tests.o*
 ```
 
-The last line must be like `59 passed`. If a test fails, send the log file and do not go on.
+The last line must be like `63 passed`. If a test fails, send the log file and do not go on.
 
 ## 5. Submit the jobs
 
@@ -415,6 +426,7 @@ git pull
 
 | What you see | What to do |
 |---|---|
+| the setup ends with `SETUP FAILED` after `4/4 Check`, with `CRASHED`, `FAILED` or `Segmentation fault` | a package is installed but does not load. Run `bash argon/diagnose.sh` and send the file `diagnose.log` of the project folder (section 2.3) |
 | `qsub` answers that the queue `IFC` is unknown or not allowed | run `whichq`. Without access to `IFC`, add `-q UI` after `qsub` for the CPU jobs |
 | a job stays in state `Eqw` | it could not start, most often because it was not submitted from the folder `crops_eval`. Read the reason with `qstat -j <number>`, cancel with `qdel <number>`, go to the folder (section 8) and submit again |
 | a GPU job stays in state `qw` for hours | all GPUs that fit are busy. Wait, or submit to the other GPU queue (`-q UI-GPU`) |
@@ -433,10 +445,12 @@ Questions about the cluster itself (account, queues, storage): research-computin
 ## 10. What has been checked
 
 The job files and the setup script were written from the documentation of Argon and checked for syntax
-on a laptop. They have not been run on Argon. The points that can need a change after the first try:
+on a laptop. The first run of the setup on Argon (4 December 2026) installed all packages, then Python
+crashed in the last step, when the packages are loaded. The cause is not known yet: the diagnosis of
+section 2.3 was added to find it. The jobs have not been run on Argon. The points that can need a change:
 
 - the installation (section 2.3): the versions that are installed depend on the operating system of the
-  cluster. An older system is handled, but was not tried
+  cluster. Argon has an older system, on which one package crashes when it is loaded (open)
 - whether the compute nodes reach the internet (section 3.3 tells)
 - the number of slots and the memory of the jobs (`#$ -pe smp` in the job files)
 - the time of each step: nothing has been measured yet. The pilot gives the first numbers

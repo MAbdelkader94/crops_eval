@@ -74,7 +74,7 @@ python scripts/22_run_queue.py --list                         # all runs of the 
 
 ## What has been tested, and what has not
 
-Tested on a laptop (Windows, Python 3.12, CPU), 59 tests:
+Tested on a laptop (Windows, Python 3.12, CPU), 63 tests:
 
 - the experiment matrix: names, folds, held-out blocks, products
 - the splits: no chip of the test year or of the test subbasins in training or validation, validation
@@ -92,11 +92,14 @@ Tested on a laptop (Windows, Python 3.12, CPU), 59 tests:
   the synthetic demonstration `tests/synthetic_demo.py`, not part of the test suite)
 - two products with identical maps compare as equal
 - two batch jobs that select the same run: the second leaves it to the first
+- the import check of the setup: a package that fails or crashes Python is named, also when it only
+  crashes after another package
 
 Not tested, because it needs the cluster or an account:
 
 - the setup script and the job files of `argon/`: written from the documentation of Argon and checked for
-  syntax, not run on the cluster
+  syntax. The first setup on Argon installed the packages, then Python crashed when they were loaded
+  (open, see `argon/diagnose.sh`). The jobs were not run on the cluster
 - search and download of HLS from Earthdata (step 10), and the size and time of a full year
 - the download and the layout of the public chips (step 12), written from the dataset page
 - training and mapping on a GPU, mixed precision, the memory needed by each encoder with the batch
