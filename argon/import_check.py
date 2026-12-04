@@ -9,6 +9,7 @@ imported together in one process, as the code does.
 """
 import argparse
 import importlib.util
+import os
 import re
 import shutil
 import signal
@@ -243,6 +244,9 @@ def main():
             f.write("\n".join(failed))
     if failed or not together:
         print("IMPORT CHECK FAILED" + (": " + ", ".join(failed) if failed else ": the packages load alone, not together"))
+        if "OMP_NUM_THREADS" not in os.environ:
+            print("The number of threads is not limited (OMP_NUM_THREADS is not set). On a login node this alone")
+            print("makes Python fail with 'Cannot allocate memory' or a crash. Run first:   source argon/env.sh")
         return 1
     print("IMPORT CHECK PASSED")
     return 0

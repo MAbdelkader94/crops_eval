@@ -21,7 +21,12 @@ export MPLBACKEND=Agg                    # figures are written to files, there i
 export PYTHONUNBUFFERED=1                # lines appear in the log file at once
 export PYTHONNOUSERSITE=1                # packages in ~/.local are ignored
 unset PYTHONPATH
-export OMP_NUM_THREADS="${NSLOTS:-1}"    # threads = slots of the job (Argon sets 1 by default)
+# Threads of the numerical libraries = slots of the job, and 1 outside a job. On a login node this is
+# needed, not only polite: it has 80 cores and allows a process 16 GB of address space (ulimit -v). With one
+# thread per core, Python runs into that limit while the packages are loaded ("Cannot allocate memory",
+# "Segmentation fault").
+export OMP_NUM_THREADS="${NSLOTS:-1}"
+export OPENBLAS_NUM_THREADS="$OMP_NUM_THREADS" MKL_NUM_THREADS="$OMP_NUM_THREADS" NUMEXPR_NUM_THREADS="$OMP_NUM_THREADS"
 
 if [ ! -x "$CROPS_ROOT/env/bin/python" ]; then
     echo "argon/env.sh: no Python environment in $CROPS_ROOT/env. Run first: bash argon/setup_env.sh" >&2

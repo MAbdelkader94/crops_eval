@@ -30,6 +30,11 @@ GLIBC="${GLIBC:-0}"
 echo "C library:      glibc $GLIBC"
 echo "project folder: $ROOT"
 df -h "$ROOT" | tail -n 1 | awk '{print "free space:     " $(NF-2) " of " $(NF-4)}'
+VM_LIMIT="$(ulimit -v)"
+if [ "$VM_LIMIT" != unlimited ]; then
+    VM_LIMIT="$((VM_LIMIT / 1048576)) GB"
+fi
+echo "memory limit:   $VM_LIMIT for one process on this node, $(nproc --all) cores"
 # Recent builds of some packages (LightGBM 4) need glibc 2.28. On an older system they come from conda-forge.
 OLD_SYSTEM=0
 if [ "$(printf '%s\n' 2.28 "$GLIBC" | sort -V | head -n 1)" != "2.28" ]; then
@@ -77,6 +82,9 @@ fi
 python -m pip install --prefer-binary -r requirements.txt -r requirements-train.txt
 
 say "4/4 Check (every package is loaded once, a few minutes)"
+# One thread per library, as argon/env.sh sets it. A login node has many cores and limits the memory of a
+# process: with one thread per core, loading the packages runs into that limit and Python crashes.
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 if ! python argon/import_check.py; then
     echo
     echo "The packages are installed, but not all of them load on this node."

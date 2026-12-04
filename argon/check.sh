@@ -7,6 +7,11 @@ fail=0
 row() { printf '%-44s %s\n' "$1" "$2"; }
 
 echo "node $(hostname)   queue ${QUEUE:-?}   job ${JOB_ID:-?}   slots ${NSLOTS:-?}   $(date)"
+vm="$(ulimit -v)"
+if [ "$vm" != unlimited ]; then
+    vm="$((vm / 1048576)) GB"
+fi
+echo "cores $(nproc --all)   threads per library $OMP_NUM_THREADS   memory limit of one process (ulimit -v): $vm"
 
 echo
 echo "--- storage"

@@ -8,7 +8,7 @@ Words used below:
 
 | Word | Meaning |
 |---|---|
-| login node | the computer you reach with `ssh`. Only for small things: editing, submitting jobs, looking at results |
+| login node | the computer you reach with `ssh`. Only for small things: editing, submitting jobs, looking at results. A program may use 16 GB of memory there, not more |
 | compute node | a computer of the cluster that runs jobs. Some have GPUs |
 | job | a script that the scheduler runs for you on a compute node. Every job here is a file in `argon/jobs/` |
 | queue | a group of compute nodes with its own rules |
@@ -97,6 +97,11 @@ and send the file `/Dedicated/lss-nasa-nfews/crops_paper1/diagnose.log`. To see 
 ```bash
 source argon/env.sh
 ```
+
+Type this in every new terminal, before any `python` command. Besides the paths, it tells Python to use
+one processor thread on the login node. Without it Python starts a thread for each of the 80 cores of the
+login node, goes over the memory limit there and stops with `Cannot allocate memory` or
+`Segmentation fault`. The jobs read the same file by themselves.
 
 After this step the project folder looks like this:
 
@@ -427,6 +432,7 @@ git pull
 | What you see | What to do |
 |---|---|
 | the setup ends with `SETUP FAILED` after `4/4 Check`, with `CRASHED`, `FAILED` or `Segmentation fault` | a package is installed but does not load. Run `bash argon/diagnose.sh` and send the file `diagnose.log` of the project folder (section 2.3) |
+| a `python` command typed on the login node stops with `Cannot allocate memory` or `Segmentation fault` | the terminal has not read the settings. Run `source argon/env.sh`, then the command again (section 2.4) |
 | `qsub` answers that the queue `IFC` is unknown or not allowed | run `whichq`. Without access to `IFC`, add `-q UI` after `qsub` for the CPU jobs |
 | a job stays in state `Eqw` | it could not start, most often because it was not submitted from the folder `crops_eval`. Read the reason with `qstat -j <number>`, cancel with `qdel <number>`, go to the folder (section 8) and submit again |
 | a GPU job stays in state `qw` for hours | all GPUs that fit are busy. Wait, or submit to the other GPU queue (`-q UI-GPU`) |
@@ -445,12 +451,18 @@ Questions about the cluster itself (account, queues, storage): research-computin
 ## 10. What has been checked
 
 The job files and the setup script were written from the documentation of Argon and checked for syntax
-on a laptop. The first run of the setup on Argon (4 December 2026) installed all packages, then Python
-crashed in the last step, when the packages are loaded. The cause is not known yet: the diagnosis of
-section 2.3 was added to find it. The jobs have not been run on Argon. The points that can need a change:
+on a laptop. On Argon, so far (4 December 2026):
 
-- the installation (section 2.3): the versions that are installed depend on the operating system of the
-  cluster. Argon has an older system, on which one package crashes when it is loaded (open)
+- the setup installed all packages on a login node (CentOS 7, Python 3.12.16, PyTorch 2.6.0 for CUDA
+  12.4, TerraTorch 1.2.14, LightGBM 4.7.0)
+- its last step, which loads the packages, failed the first time. The login node has 80 cores and allows a
+  program 16 GB of memory. With one thread per core, loading the packages goes over that limit. With one
+  thread per library every package loads (shown by `argon/diagnose.sh`). The setup and `argon/env.sh` now
+  set one thread on the login node
+
+The jobs have not been run on Argon. The points that can need a change:
+
+- the packages on a compute node, and the memory limit there (section 3.3 tells: each check prints it)
 - whether the compute nodes reach the internet (section 3.3 tells)
 - the number of slots and the memory of the jobs (`#$ -pe smp` in the job files)
 - the time of each step: nothing has been measured yet. The pilot gives the first numbers

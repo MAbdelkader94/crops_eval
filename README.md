@@ -97,9 +97,9 @@ Tested on a laptop (Windows, Python 3.12, CPU), 63 tests:
 
 Not tested, because it needs the cluster or an account:
 
-- the setup script and the job files of `argon/`: written from the documentation of Argon and checked for
-  syntax. The first setup on Argon installed the packages, then Python crashed when they were loaded
-  (open, see `argon/diagnose.sh`). The jobs were not run on the cluster
+- the job files of `argon/`: written from the documentation of Argon and checked for syntax, not run on
+  the cluster. The setup script installed the packages on a login node of Argon, and all of them load
+  there with one thread per library (the login node limits the memory of a program)
 - search and download of HLS from Earthdata (step 10), and the size and time of a full year
 - the download and the layout of the public chips (step 12), written from the dataset page
 - training and mapping on a GPU, mixed precision, the memory needed by each encoder with the batch
