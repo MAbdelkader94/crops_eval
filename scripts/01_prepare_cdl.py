@@ -19,6 +19,7 @@ The national files are large (about 2 GB per year at 30 m and more at 10 m).
 import argparse
 import json
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -43,8 +44,20 @@ def parse_years(s):
     return out
 
 
-def download(url, dest):
-    """Resumable download."""
+def download(url, dest, tries=6, wait=60):
+    """Resumable download. A server error or a broken connection is tried again, from where it stopped."""
+    for k in range(1, tries + 1):
+        try:
+            return download_once(url, dest)
+        except (requests.ConnectionError, requests.Timeout, requests.HTTPError) as ex:
+            code = getattr(getattr(ex, "response", None), "status_code", None)
+            if k == tries or (code is not None and code < 500 and code != 429):
+                raise
+            print(f"\n   {dest.name}: {ex}. Try {k + 1} of {tries} in {wait * k} s", flush=True)
+            time.sleep(wait * k)
+
+
+def download_once(url, dest):
     dest.parent.mkdir(parents=True, exist_ok=True)
     done = dest.stat().st_size if dest.exists() else 0
     head = requests.head(url, allow_redirects=True, timeout=60)
