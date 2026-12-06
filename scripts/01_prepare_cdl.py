@@ -57,14 +57,33 @@ def download(url, dest, tries=6, wait=60):
             time.sleep(wait * k)
 
 
+def remote_size(url):
+    """Size of the file on the server in bytes, 0 when the server does not tell."""
+    plain = {"Accept-Encoding": "identity"}  # with compression some servers leave the size out
+    try:
+        head = requests.head(url, allow_redirects=True, timeout=60, headers=plain)
+        size = int(head.headers.get("content-length", 0)) if head.ok else 0
+        if not size:
+            with requests.get(url, stream=True, timeout=60, headers={**plain, "Range": "bytes=0-0"}) as r:
+                if r.status_code == 206 and "/" in r.headers.get("content-range", ""):
+                    size = int(r.headers["content-range"].rsplit("/", 1)[1])
+        return size
+    except (requests.RequestException, ValueError):
+        return 0
+
+
 def download_once(url, dest):
     dest.parent.mkdir(parents=True, exist_ok=True)
     done = dest.stat().st_size if dest.exists() else 0
-    head = requests.head(url, allow_redirects=True, timeout=60)
-    total = int(head.headers.get("content-length", 0))
-    if total and done == total:
+    total = remote_size(url)
+    # A complete file must not be asked for again: the server of the CDL answers a request that starts at
+    # the end of the file with "500 Internal Server Error". A zip file can only be read when it is complete.
+    if done and (done == total or (not total and zipfile.is_zipfile(dest))):
         print("   already downloaded", dest.name)
         return dest
+    if total and done > total:
+        dest.unlink()
+        done = 0
     headers = {"Range": f"bytes={done}-"} if done else {}
     with requests.get(url, stream=True, headers=headers, timeout=120) as r:
         r.raise_for_status()
