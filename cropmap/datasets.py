@@ -49,9 +49,13 @@ def to_sample(img, lab, dates, augment=False, rng=None):
 
 
 class GridChips(Dataset):
-    """Chips of the evaluation grid. table has the columns row, col, year (and doy1..3, lat, lon for coords)."""
+    """Chips of the evaluation grid. table has the columns row, col, year (and doy1..3, lat, lon for coords).
 
-    def __init__(self, table, cfg, dates=(0, 1, 2), augment=False, jitter=0, coords=False, size=CHIP):
+    no_label  optional lookup of cropmap.splits.no_label_units: the labels of the pixels of these units are
+              set to "no data", so a chip at the border of a held-out subbasin teaches nothing about it
+    """
+
+    def __init__(self, table, cfg, dates=(0, 1, 2), augment=False, jitter=0, coords=False, size=CHIP, no_label=None):
         self.t = table.reset_index(drop=True)
         self.stack = {int(y): str(cfg.path("hls", f"stack_{int(y)}.tif")) for y in self.t["year"].unique()}
         self.label = {int(y): str(cfg.path("ref", f"cdl13_{int(y)}.tif")) for y in self.t["year"].unique()}
@@ -59,6 +63,11 @@ class GridChips(Dataset):
             if not Path(p).exists():
                 raise FileNotFoundError(p)
         self.dates, self.augment, self.jitter, self.coords, self.size = list(dates), augment, int(jitter), coords, size
+        self.no_label = no_label if no_label is not None and no_label.any() else None
+        if self.no_label is not None:
+            self.units = str(cfg.path("units", "huc12.tif"))
+            if not Path(self.units).exists():
+                raise FileNotFoundError(self.units)
         self._open = {}
 
     def __len__(self):
@@ -82,7 +91,10 @@ class GridChips(Dataset):
             r = min(max(r + dr, 0), S.height - self.size)
             c = min(max(c + dc, 0), S.width - self.size)
         win = Window(c, r, self.size, self.size)
-        return S.read(window=win), L.read(1, window=win)
+        lab = L.read(1, window=win)
+        if self.no_label is not None:
+            lab[self.no_label[self._src(self.units).read(1, window=win)]] = 0
+        return S.read(window=win), lab
 
     def __getitem__(self, i):
         row = self.t.iloc[i]

@@ -2,10 +2,18 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from hlseval.config import Config  # noqa: E402
 from cropmap import queue  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def code_not_updated(monkeypatch):
+    """These tests are about the claim of a run. The stop after an update of the code is tested in test_safety."""
+    monkeypatch.setattr(queue, "head_moved", lambda: False)
 
 
 def make(tmp_path):

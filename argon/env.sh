@@ -21,6 +21,9 @@ export MPLBACKEND=Agg                    # figures are written to files, there i
 export PYTHONUNBUFFERED=1                # lines appear in the log file at once
 export PYTHONNOUSERSITE=1                # packages in ~/.local are ignored
 unset PYTHONPATH
+# Memory that each process may use to keep parts of the raster files it has read (MB). Without a limit it is
+# 5 % of the memory of the node for every process, and a training job has 16 processes that read chips.
+export GDAL_CACHEMAX=512
 # Threads of the numerical libraries = slots of the job, and 1 outside a job. On a login node this is
 # needed, not only polite: it has 80 cores and allows a process 16 GB of address space (ulimit -v). With one
 # thread per core, Python runs into that limit while the packages are loaded ("Cannot allocate memory",

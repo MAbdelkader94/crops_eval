@@ -1,9 +1,9 @@
 #!/bin/bash
 # Check of a GPU node: the same as check_cpu, and whether PyTorch can use the GPU. Two minutes.
 #
-#     qsub argon/jobs/check_gpu.job
+#     bash argon/submit.sh argon/jobs/check_gpu.job
 #
-# Result: logs/check_gpu.o<job number>, last line CHECK PASSED or CHECK FAILED.
+# Result: logs/check_gpu.o<job number>, CHECK PASSED or CHECK FAILED before the end line.
 # The job asks for any GPU with at least 16 GB of memory, in the queue of all nodes (all.q).
 #$ -S /bin/bash
 #$ -cwd
@@ -18,4 +18,6 @@
 #$ -l gpu_2080ti=false
 #$ -l gpu_titanv=false
 #$ -l gpu_titanv_jhh=false
+source argon/env.sh || exit 1
+source argon/job_start.sh "$@"
 bash argon/check.sh gpu

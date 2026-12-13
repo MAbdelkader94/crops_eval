@@ -88,13 +88,23 @@ def download_once(url, dest):
     with requests.get(url, stream=True, headers=headers, timeout=120) as r:
         r.raise_for_status()
         mode = "ab" if done and r.status_code == 206 else "wb"
+        if mode == "wb":
+            done = 0                                # the server sends the whole file again
+        live = sys.stdout.isatty()                  # on a screen one line that updates, in a log one line per 10 %
+        tenth = int(10 * done / total) if total else 0
         with open(dest, mode) as fh:
             for chunk in r.iter_content(1 << 22):
                 fh.write(chunk)
                 done += len(chunk)
-                if total:
+                if not total:
+                    continue
+                if live:
                     print(f"\r   {dest.name}: {done / 1e9:.2f} of {total / 1e9:.2f} GB", end="")
-    print()
+                elif int(10 * done / total) > tenth:
+                    tenth = int(10 * done / total)
+                    print(f"   {dest.name}: {done / 1e9:.2f} of {total / 1e9:.2f} GB", flush=True)
+    if live:
+        print()
     return dest
 
 

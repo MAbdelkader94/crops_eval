@@ -19,7 +19,7 @@ import numpy as np
 import yaml
 
 from . import runs, splits
-from .common import CHIP, MEANS, N_BANDS, N_CLASSES, NODATA, STDS, git_commit, load_grid
+from .common import CHIP, CLASSES, MEANS, N_BANDS, N_CLASSES, NODATA, STDS, git_commit, load_grid
 
 BLOCK = 2016                          # 9 windows of 224 pixels
 
@@ -167,7 +167,7 @@ def predict_year(cfg, run, year, out_path, predictor=None, device=None, block=BL
     use_coords = is_net and predictor.coords
     obs_p = cfg.path("hls", f"obs_{year}.tif")
     tmp = out_path.with_suffix(".part.tif")
-    t0, n_valid = time.time(), 0
+    t0, counts = time.time(), np.zeros(N_CLASSES + 1, dtype=np.int64)
     with rasterio.open(stack_p) as S, rasterio.open(tmp, "w", **hgrid.write_profile(t, w, h, crs)) as dst:
         if (S.width, S.height) != (w, h):
             raise RuntimeError(f"{stack_p} is not on the evaluation grid ({S.width} x {S.height}, expected {w} x {h})")
@@ -191,14 +191,17 @@ def predict_year(cfg, run, year, out_path, predictor=None, device=None, block=BL
                                              bool(run["model_def"].get("indices_features", True)))
                 hh, ww = min(block, h - r0), min(block, w - c0)
                 dst.write(lab[:hh, :ww], 1, window=Window(c0, r0, ww, hh))
-                n_valid += int((lab[:hh, :ww] > 0).sum())
+                counts += np.bincount(lab[:hh, :ww].ravel(), minlength=N_CLASSES + 1)
         if O is not None:
             O.close()
         dst.update_tags(run_id=run["run_id"], product_id=run["product_id"], year=str(year), commit=str(git_commit()))
     tmp.replace(out_path)
     dt = time.time() - t0
     extra = f", {predictor.n_windows / max(dt, 1e-6):.0f} windows/s" if is_net else ""
-    log(f"{run['product_id']} {year}: {n_valid:,} pixels in {dt / 60:.1f} min{extra}")
+    n_valid = int(counts[1:].sum())
+    # the two largest classes of the map: a map that is one class only is seen at once in the log
+    top = ", ".join(f"{CLASSES[k - 1]} {100 * counts[k] / max(n_valid, 1):.0f}%" for k in np.argsort(-counts[1:])[:2] + 1)
+    log(f"{run['product_id']} {year}: {n_valid:,} pixels in {dt / 60:.1f} min{extra} | {top}")
     return out_path
 
 

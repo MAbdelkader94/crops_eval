@@ -1,7 +1,11 @@
 """Constants and small helpers shared by the modules of cropmap."""
 import json
 import os
+import platform
+import socket
 import subprocess
+import time
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 import numpy as np
@@ -77,14 +81,56 @@ def read_json(path, default=None):
         return json.load(fh)
 
 
-def git_commit(root=None):
-    """Short hash of the code that produced a result, or None outside a repository."""
+def _git(args, root=None):
+    """Output of a git command in the repository, or None when git cannot answer."""
     try:
-        r = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=root or Path(__file__).resolve().parents[1],
-                           capture_output=True, text=True, timeout=10)
-        return r.stdout.strip() or None
+        r = subprocess.run(["git", *args], cwd=root or Path(__file__).resolve().parents[1],
+                           capture_output=True, text=True, timeout=30)
+        return r.stdout.strip() if r.returncode == 0 else None
     except Exception:  # noqa: BLE001
         return None
+
+
+def git_commit(root=None):
+    """Version of the code that produced a result: short hash, with '+changed' when a tracked file differs.
+
+    Inside a batch job the version is the one the job started with (CROPS_COMMIT, set by argon/job_start.sh):
+    that is the code in memory, also when the folder was updated since. None outside a repository.
+    """
+    if root is None and os.environ.get("CROPS_COMMIT", "unknown") != "unknown":
+        return os.environ["CROPS_COMMIT"]
+    commit = _git(["rev-parse", "--short", "HEAD"], root)
+    if not commit:
+        return None
+    changed = _git(["-c", "core.fileMode=false", "status", "--porcelain", "--untracked-files=no"], root)
+    return commit + ("+changed" if changed else "")
+
+
+def head_moved(root=None):
+    """True when the code of the folder is no longer the version this batch job started with.
+
+    A long job imports some modules late and can be started again after an interruption. If the folder
+    was updated in between, old and new code would be mixed in one result. The queue asks this before
+    every run and stops when the answer is yes.
+    """
+    start = os.environ.get("CROPS_COMMIT", "unknown").split("+")[0]
+    if start == "unknown":
+        return False
+    now = _git(["rev-parse", "--short", "HEAD"], root)
+    return bool(now) and now != start
+
+
+def provenance():
+    """Where, when and with what a result is made. One entry is kept for every start of a run."""
+    packages = {}
+    for name in ("torch", "torchvision", "terratorch", "segmentation-models-pytorch", "timm", "lightgbm", "numpy",
+                 "rasterio"):
+        try:
+            packages[name] = version(name)
+        except PackageNotFoundError:
+            pass
+    return dict(time=time.strftime("%Y-%m-%d %H:%M:%S"), commit=git_commit(), job=os.environ.get("JOB_ID"),
+                host=socket.gethostname(), python=platform.python_version(), packages=packages)
 
 
 def normalize(x):

@@ -2,11 +2,11 @@
 # Training and maps of the networks on one GPU. The words after the file name go to
 # scripts/22_run_queue.py:
 #
-#     qsub argon/jobs/gpu.job --tier pilot
-#     qsub -N unet argon/jobs/gpu.job --tier t1 t2 --only unet
-#     qsub -N p300 -q UI-GPU argon/jobs/gpu.job --tier t1 t2 --only prithvi_v2_300
+#     bash argon/submit.sh argon/jobs/gpu.job --tier pilot
+#     bash argon/submit.sh -N unet argon/jobs/gpu.job --tier t1 t2 --only unet
+#     bash argon/submit.sh -N p300 -q UI-GPU argon/jobs/gpu.job --tier t1 t2 --only prithvi_v2_300
 #
-# Result: logs/<name>.o<job number>, last line "N of N runs finished".
+# Result: logs/<name>.o<job number>, "N of N runs finished" before the end line.
 #
 # Queue. The default is all.q: every GPU of the cluster, several of your jobs can run at the same time,
 # but a job can be interrupted when the owner of the node needs it. The scheduler then starts the job
@@ -29,13 +29,12 @@
 #$ -l gpu_titanv_jhh=false
 #$ -ckpt user
 source argon/env.sh || exit 1
-echo "node $(hostname)   queue $QUEUE   job $JOB_ID   slots $NSLOTS   $(date)"
+source argon/job_start.sh "$@"
 if [ "${RESTARTED:-0}" = 1 ]; then
     echo "this job was interrupted and started again: it continues where it stopped"
 fi
-nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
+# the GPU of this job is the one named in the first line (GPU <device>). The node can have more
+nvidia-smi --query-gpu=index,name,memory.total,memory.used,utilization.gpu --format=csv,noheader
 echo "python scripts/22_run_queue.py $*"
 python scripts/22_run_queue.py "$@"
-code=$?
-echo "GPU JOB ENDED (exit code $code)   $(date)"
-exit $code
+exit $?

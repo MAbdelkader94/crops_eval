@@ -63,6 +63,15 @@ same six HLS bands, the same normalization and the same three dates. TerraMind h
 encoder sees one date at a time and the features of the dates are concatenated. Its input is rescaled
 from our normalization to the statistics of its own pretraining.
 
+**Resolution of the output.** The decoder of TerraTorch ends at a quarter of the input size (56 by 56
+values for a chip of 224 pixels) and the result is stretched to 224. The U-Net and the released model
+give one value per pixel. Left like that, the foundation models would decide for blocks of 4 by 4
+pixels (120 m), which costs accuracy at field borders and roads for a reason that has nothing to do
+with the encoder. Two small learned upsampling steps (33,000 parameters) are therefore put in front of
+the classification layer, so that every network decides pixel by pixel. This is the setting
+`full_resolution: true` of `experiments.yaml`. With `false` the networks are built as TerraTorch
+builds them. The setting is stored with every run.
+
 ## 4. Training regimes
 
 | Tier | Regime | Training data | What it isolates |
@@ -94,6 +103,13 @@ between the two is the cost of the place, at equal year.
 
 **Validation.** Checkpoints are selected on chips of whole HUC10 watersheds (10% of them) inside the
 training region and training years. The test year and the test block play no role in any choice.
+
+**Borders.** A chip belongs to the subbasin that covers most of it, so a chip at a border also covers
+pixels of the neighbour, and the random shift of the training window reaches up to 112 pixels
+further. About 2% of the area of a held-out block lies inside training chips, about 10% within reach
+of the shift. The labels of these pixels are not used: a training chip has no label on the pixels of
+the held-out block and of the validation watersheds, and a validation chip has no label on the pixels
+of the held-out block. The same holds for the pixels that LightGBM draws from the chips.
 
 **Chips.** The domain is cut into a fixed lattice of 224 pixel chips. A chip can be used when at least
 90% of it has reflectance at the three dates and at least half of it lies inside the domain. Each
@@ -127,9 +143,11 @@ that the dates and the cloud contamination can be used as explanatory variables 
 the U-Net from scratch), warm-up of two epochs then cosine decay, at most 40 epochs, stopped after 8
 epochs without improvement of the mean IoU on the validation chips. Cross entropy with class weights
 from median frequency balancing, limited to the range 0.25 to 4. Flips, rotations by 90 degrees and,
-for the Iowa chips, a random shift of the window. Mixed precision. Runs with few chips (label
-budgets) get more epochs, until they have made at least 1,500 updates, so that a small training set
-is not also a short training.
+for the Iowa chips, a random shift of the window. Mixed precision. Every run makes at least 1,500
+updates, so that a small training set is not also a short training: the chips of a run with few
+chips (label budgets) are repeated inside each epoch, with new flips, rotations and shifts each
+time. The number of epochs, the patience and the number of validations are then the same for every
+run.
 
 **Maps.** A 224 pixel window moves with a step of 112 pixels, the class probabilities are averaged
 where windows overlap. The windows sit on one lattice for the whole domain. A pixel gets a class only
@@ -165,11 +183,12 @@ fine-tuning year of either product.
 | `x_seeds` | 32 | 8 | 32 |
 | Total | 209 (168 networks, 41 LightGBM) | 52 | 252 |
 
-The pilot tier adds three short runs. The optional tiers add 12 runs.
+The pilot tier adds five short runs (every model once). The optional tiers add 12 runs.
 
 Compute, as an order of magnitude before the pilot: 250 to 300 GPU hours for all tiers on one modern
 GPU with at least 24 GB of memory, of which `t2` and `x_seeds` take about two thirds. The pilot tier
-prints chips per second for each model, which turns this guess into a number. LightGBM runs on the
+prints for each model the chips per second, the share of the time in which the GPU waited for data
+and the GPU memory that was used, which turns this guess into a number. LightGBM runs on the
 CPU: training takes minutes, mapping about 9 s per million pixels for 200 boosting rounds on 32 cores
 (measured), which is 40 minutes to 1 hour per map of the domain.
 
@@ -192,17 +211,39 @@ tiers can be added or dropped without touching them.
 - **TerraMind was pretrained on Sentinel-2 L2A, not on HLS.** The rescaling of the input is a choice.
   A weak TerraMind result should not be read as a statement on the model without this caveat.
 - **One sensor.** Only the Sentinel-2 part of HLS (S30) is used, as in the fine-tuning dataset.
-- **A run that was stopped and continued** is not bit-identical to an uninterrupted run (the order of
-  the batches after the restart differs). The chips, the validation set and the selection rule are
-  identical.
+- **A run that was stopped and continued** is not bit-identical to an uninterrupted run. The order of
+  the chips and their flips, rotations and shifts depend on the seed and on the epoch only, so they
+  are the same. What differs: the state to continue is written every 15 minutes, so up to 15 minutes
+  of training are done twice, and the mixed precision of the GPU is not exactly repeatable. The
+  chips, the validation set and the selection rule are identical. Every start of a run is recorded in
+  its `run.json` with the version of the code, the packages and the GPU.
 
 ## 10. Decisions that are open
 
 1. Which tiers to run. Recommended: `t0`, `t1`, `t2` first, then `x_dates` and `x_frozen`, then
    `x_seeds`, and `x_budget` last (it is the largest and answers the question that matters least here).
 2. Selection metric of the checkpoint: mean IoU of the 13 classes (default) or F1 of corn and soybean.
+   The paper is about corn and soybean, and the mean IoU gives the same weight to a rare class as to
+   corn. Decide before `t1`, because it changes which epoch of every run is kept.
 3. Equivalence margin: 3 points (default).
 4. Whether the TerraMind result goes in the main text or in the supplement.
-5. Whether the weights of the extra runs are kept. The experiment runs on the Argon cluster with the data
+5. The output resolution of the foundation models (Section 3): two learned upsampling steps so that
+   they decide pixel by pixel (default), or the decoder as TerraTorch builds it. The default departs
+   from the published recipes of Prithvi and TerraMind, in favour of a comparison in which the output
+   resolution is equal. Decide before `t1`.
+6. The input of a frozen Prithvi encoder (`x_frozen`, `o_big`). TerraMind gets its input in the
+   statistics of its own pretraining. Prithvi gets the normalization of this study, which differs
+   from the one it was pretrained with by a factor of 2 to 8 depending on the band. A fine-tuned
+   encoder adapts to that, a frozen one cannot, so the frozen comparison would favour TerraMind.
+   Decide before `x_frozen`: rescale the input of Prithvi as well, or state it as a limit.
+7. Learning rates. One recipe is used for all encoders (Section 7). The published recipes differ:
+   1.5e-5 for the crop model of Prithvi-EO-1.0, 3e-4 in the multi-crop example of Prithvi-EO-2.0,
+   2e-5 in an example of TerraMind. A reviewer can ask whether a model lost because of the recipe. A
+   small check on one fold (three learning rates per encoder) answers that. It is not in the matrix
+   yet.
+8. For the text of the paper: the spread between seeds (`x_seeds`) next to the bootstrap verdicts, the
+   number of parameters of every network (stored in `run.json`), and the GPU hours (stored in
+   `status.json`).
+9. Whether the weights of the extra runs are kept. The experiment runs on the Argon cluster with the data
    on a storage share (see `argon/README.md`). The guide deletes the weights of the extra tiers after
    mapping (`--drop-weights`) and keeps those of `t1` and `t2`.

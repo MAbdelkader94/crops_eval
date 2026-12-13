@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 from . import runs
-from .common import N_BANDS, N_CLASSES, NODATA, git_commit, read_json, write_json
+from .common import N_BANDS, N_CLASSES, NODATA, provenance, read_json, write_json
 
 EARLY_STOP = 30                      # iterations without improvement on the validation pixels
 
@@ -103,9 +103,10 @@ def train_run(cfg, run, max_hours=0, log=print, **_):
     gain = booster.feature_importance(importance_type="gain", iteration=best_it)
     pd.DataFrame({"feature": names, "gain": gain}).sort_values("gain", ascending=False).to_csv(
         rd / "feature_importance.csv", index=False)
+    start = provenance()
     write_json(rd / "run.json", dict(run, data=dict(info, n_train_pixels=int(f_tr.shape[0]), n_val_pixels=int(f_va.shape[0])),
                                      class_weights=weights, features=names, best_iteration=int(best_it),
-                                     validation=val, commit=git_commit()))
+                                     validation=val, commit=start["commit"], starts=[start]))
     metric = run["hp"]["select_metric"]
     write_json(rd / "status.json", dict(state="done", epoch=int(best_it), best=val[metric],
                                         hours=round((time.time() - t0) / 3600, 3)))

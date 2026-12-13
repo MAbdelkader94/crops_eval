@@ -8,6 +8,13 @@ Every network takes the same input and returns the same output:
 
 build(run, n_frames) returns the network of a run of the experiment matrix. The pixel classifier
 (family lgbm) is not a network and lives in cropmap/lgbm.py.
+
+Resolution of the output. The decoder of TerraTorch ends at a quarter of the input size (56 by 56 for a
+chip of 224) and the result is stretched to 224. The U-Net and the released crop model give one value per
+pixel. At 30 m a road or a field border is one or two pixels wide, so a model that decides for blocks of
+4 by 4 pixels starts with a handicap that has nothing to do with its encoder. With full_resolution (the
+default, experiments.yaml) two small learned steps bring the decoder output to 224 before the last layer,
+so every network of the comparison decides pixel by pixel.
 """
 import numpy as np
 import torch
@@ -16,6 +23,23 @@ from torch import nn
 from ..common import BANDS, MEANS, N_BANDS, N_CLASSES, STDS
 
 DECODER_CHANNELS = [512, 256, 128, 64]
+
+
+class UpHead(nn.Module):
+    """Two learned steps of 2x upsampling in front of the classification layer of TerraTorch (56 -> 224 pixels)."""
+
+    def __init__(self, head, channels):
+        super().__init__()
+
+        def step():
+            return nn.Sequential(nn.ConvTranspose2d(channels, channels, kernel_size=2, stride=2),
+                                 nn.BatchNorm2d(channels), nn.GELU())
+
+        self.up = nn.Sequential(step(), step())
+        self.head = head
+
+    def forward(self, x):
+        return self.head(self.up(x))
 
 
 class SegModel(nn.Module):
@@ -87,7 +111,7 @@ def _terramind_renorm():
     return STDS / std, (MEANS - mean) / std
 
 
-def build_terratorch(mdef, n_frames, pretrained=True, n_classes=N_CLASSES):
+def build_terratorch(mdef, n_frames, pretrained=True, n_classes=N_CLASSES, full_resolution=True):
     """Encoder of the TerraTorch registry with a U-Net style decoder, the same for every encoder."""
     from terratorch.models.encoder_decoder_factory import EncoderDecoderFactory
     name = mdef["backbone"]
@@ -105,6 +129,8 @@ def build_terratorch(mdef, n_frames, pretrained=True, n_classes=N_CLASSES):
     kw["necks"] = [{"name": "SelectIndices", "indices": list(mdef["indices"])}, reshape,
                    {"name": "LearnedInterpolateToPyramidal"}]
     net = EncoderDecoderFactory().build_model(**kw)
+    if full_resolution:
+        net.head = UpHead(net.head, DECODER_CHANNELS[-1])
     return SegModel(net, "bcthw", encoder=net.encoder, accepts_coords=("_tl" in name),
                     renorm=_terramind_renorm() if is_terramind else None)
 
@@ -128,7 +154,8 @@ def build(run, n_frames, pretrained=True, checkpoint=None, device="cpu"):
     mdef = run["model_def"]
     fam = mdef["family"]
     if fam == "terratorch":
-        return build_terratorch(mdef, n_frames, pretrained=pretrained)
+        return build_terratorch(mdef, n_frames, pretrained=pretrained,
+                                full_resolution=bool(run.get("hp", {}).get("full_resolution", True)))
     if fam == "smp":
         return build_smp(mdef, n_frames)
     if fam == "released":

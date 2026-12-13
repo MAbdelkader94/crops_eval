@@ -74,7 +74,7 @@ python scripts/22_run_queue.py --list                         # all runs of the 
 
 ## What has been tested, and what has not
 
-Tested on a laptop (Windows, Python 3.12, CPU), 63 tests:
+Tested on a laptop (Windows, Python 3.12, CPU), 105 tests:
 
 - the experiment matrix: names, folds, held-out blocks, products
 - the splits: no chip of the test year or of the test subbasins in training or validation, validation
@@ -92,14 +92,25 @@ Tested on a laptop (Windows, Python 3.12, CPU), 63 tests:
   the synthetic demonstration `tests/synthetic_demo.py`, not part of the test suite)
 - two products with identical maps compare as equal
 - two batch jobs that select the same run: the second leaves it to the first
+- the guards of a long campaign: a checkpoint that was cut while it was written does not block the
+  run, a run continues only with the chips it started with, a failed run is shown as failed, a job
+  keeps the version of the code it started with and stops when the folder is updated, a product is
+  evaluated again when it got new maps
+- the labels of held-out subbasins and of validation watersheds are not used, also inside chips at
+  their border
+- every network decides pixel by pixel (the foundation models through two learned upsampling steps)
+- the scripts of the workflow (`argon/submit.sh`, `argon/update.sh`, `argon/job_start.sh`,
+  `argon/report.sh`) against a made-up scheduler: start and end line of every log, one job per stage,
+  refusals of a second submission and of an update while jobs are alive
 - the import check of the setup: a package that fails or crashes Python is named, also when it only
   crashes after another package
 
 Not tested, because it needs the cluster or an account:
 
-- the job files of `argon/`: written from the documentation of Argon and checked for syntax, not run on
-  the cluster. The setup script installed the packages on a login node of Argon, and all of them load
-  there with one thread per library (the login node limits the memory of a program)
+- the job files of `argon/` as they are now. The setup, the two check jobs and the tests job ran on
+  Argon in December 2026 (63 tests passed on a compute node). The files were changed since (start and
+  end lines, locks, submission through `argon/submit.sh`) and are tested on the laptop against a
+  made-up scheduler only
 - search and download of HLS from Earthdata (step 10), and the size and time of a full year
 - the download and the layout of the public chips (step 12), written from the dataset page
 - training and mapping on a GPU, mixed precision, the memory needed by each encoder with the batch
@@ -124,8 +135,9 @@ cropmap/               map production library
   runs.py, queue.py    experiment matrix          compare.py   paired comparison
 scripts/               numbered steps
 data/                  small inputs: domain, class crosswalk, chips of 2022, spatial blocks
-docs/                  experiment design
-argon/                 setup, job files and step-by-step guide for the Argon cluster
-idas/                  notes for the IDAS service
+docs/                  experiment design, record of the results, how to send feedback
+argon/                 step-by-step guide for the Argon cluster, setup, job files, and the three commands
+                       of the daily work: update.sh (new code), submit.sh (a job), report.sh (the status)
+idas/                  what the IDAS service is used for, and what not
 tests/                 tests and two synthetic demonstrations
 ```

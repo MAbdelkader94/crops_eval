@@ -10,14 +10,16 @@ import time
 import pandas as pd
 
 from . import runs
-from .common import read_json
+from .common import git_commit, head_moved, read_json, write_json
 
 
 def job_alive(job_id):
     """True when the scheduler of the cluster (Grid Engine, qstat) still knows the job."""
     try:
         return subprocess.run(["qstat", "-j", str(job_id)], capture_output=True, timeout=120).returncode == 0
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, subprocess.SubprocessError) as e:
+        # without an answer the other job counts as ended. Said aloud, because two jobs could then take one run
+        print(f"qstat gave no answer ({type(e).__name__}): job {job_id} is taken as ended", flush=True)
         return False
 
 
@@ -27,20 +29,44 @@ def claim(cfg, run, job_id=None, alive=None):
     Two jobs that select the same run would write to the same folder. A batch job has an id (JOB_ID):
     the first job that reaches a run writes its id to <run>/claim.txt, and a second job leaves the run
     alone as long as the first is known to the scheduler. The claim of a job that ended does not block,
-    and neither does the claim of the same job after it was interrupted and started again. Outside a
-    batch job nothing is reserved.
+    and neither does the claim of the same job after it was interrupted and started again. A queue that
+    is started by hand (no JOB_ID) reserves nothing, but it also leaves the run of a live job alone.
     """
     job_id = str(job_id or os.environ.get("JOB_ID") or "")
-    if not job_id:
-        return None
     f = runs.run_dir(cfg, run["run_id"]) / "claim.txt"
-    f.parent.mkdir(parents=True, exist_ok=True)
     if f.exists():
         other = f.read_text().strip()
         if other and other != job_id and (alive or job_alive)(other):
             return other
-    f.write_text(job_id)
+    if job_id:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(job_id)
     return None
+
+
+def mark_failed(cfg, run, error, key="error"):
+    """Write the error of a run into its status.json, so that the list of runs shows it.
+
+    A failed training gets the state 'failed' (the next attempt continues from the last finished epoch).
+    A failed map keeps the state of the training, which is done: only the key map_error is added.
+    """
+    f = runs.run_dir(cfg, run["run_id"]) / "status.json"
+    status = read_json(f, {}) or {}
+    if key == "error":
+        status["state"] = "failed"
+    status[key] = f"{type(error).__name__}: {error}"[:500]
+    status["job"] = os.environ.get("JOB_ID")
+    f.parent.mkdir(parents=True, exist_ok=True)
+    write_json(f, status)
+
+
+def clear_map_error(cfg, run):
+    """Forget the error of an earlier attempt once the maps of a run are complete."""
+    f = runs.run_dir(cfg, run["run_id"]) / "status.json"
+    status = read_json(f, {}) or {}
+    if "map_error" in status:
+        del status["map_error"]
+        write_json(f, status)
 
 
 def train_one(cfg, run, max_hours=0, device=None, log=print):
@@ -111,7 +137,9 @@ def status_table(cfg, all_runs, prods):
         s = read_json(runs.run_dir(cfg, r["run_id"]) / "status.json", {}) or {}
         best = s.get("best")
         rows.append(dict(tier=r["tier"], run_id=r["run_id"], train=runs.train_status(cfg, r), epoch=s.get("epoch", ""),
-                         best="" if best is None else f"{best:.3f}", hours=s.get("hours", ""), maps=f"{done}/{len(ys)}"))
+                         best="" if best is None else f"{best:.3f}", hours=s.get("hours", ""), maps=f"{done}/{len(ys)}",
+                         problem=(s.get("error") if s.get("state") == "failed"
+                                  else s.get("map_error") or s.get("warning")) or ""))
     return pd.DataFrame(rows)
 
 
@@ -122,8 +150,10 @@ def product_table(cfg, prods):
     for pid, p in prods.items():
         base = Path(cfg["paths"]["work"]) / "products" / pid
         done = sum(runs.map_path(cfg, pid, y).exists() for y in p["years"])
-        rows.append(dict(product_id=pid, tier=p["tier"], maps=f"{done}/{len(p['years'])}",
-                         evaluated="yes" if (base / "tables" / "confusion_huc12.parquet").exists() else ""))
+        ev = read_json(base / "tables" / "evaluated.json", {}) or {}
+        have = [int(y) for y in p["years"] if runs.map_path(cfg, pid, y).exists()]
+        state = "" if not ev else ("yes" if ev.get("years") == have else f"{len(ev.get('years', []))} years, maps changed")
+        rows.append(dict(product_id=pid, tier=p["tier"], maps=f"{done}/{len(p['years'])}", evaluated=state))
     return pd.DataFrame(rows)
 
 
@@ -137,6 +167,11 @@ def run_queue(cfg, exp, selected, prods, max_hours=0, device=None, do_train=True
         if deadline and time.time() > deadline:
             log(f"time budget reached, {len(selected) - k} runs not started. Run the same command again to continue.")
             return open_runs + len(selected) - k
+        if head_moved():
+            log(f"the code of this folder changed since this job started (it started with {git_commit()}). The job "
+                f"stops here, so that no result mixes two versions. {len(selected) - k} runs not started. "
+                f"Submit the same command again.")
+            return open_runs + len(selected) - k
         other = claim(cfg, run)
         if other:
             log(f"{run['run_id']}: job {other} is working on it, left alone")
@@ -149,6 +184,7 @@ def run_queue(cfg, exp, selected, prods, max_hours=0, device=None, do_train=True
                 state = train_one(cfg, run, max_hours=left, device=device, log=log)
             except Exception as e:  # noqa: BLE001  one failed run must not stop the queue
                 log(f"{run['run_id']}: FAILED in training: {type(e).__name__}: {e}")
+                mark_failed(cfg, run, e)
                 open_runs += 1
                 continue
         if state not in ("done", "n/a"):
@@ -158,9 +194,12 @@ def run_queue(cfg, exp, selected, prods, max_hours=0, device=None, do_train=True
             try:
                 if not predict_one(cfg, run, prods[run["product_id"]], exp, years, device, deadline=deadline, log=log):
                     open_runs += 1
-                elif drop and years is None:
-                    drop_weights(cfg, run, prods[run["product_id"]], log=log)
+                else:
+                    clear_map_error(cfg, run)
+                    if drop and years is None:
+                        drop_weights(cfg, run, prods[run["product_id"]], log=log)
             except Exception as e:  # noqa: BLE001
                 log(f"{run['run_id']}: FAILED in mapping: {type(e).__name__}: {e}")
+                mark_failed(cfg, run, e, key="map_error")
                 open_runs += 1
     return open_runs

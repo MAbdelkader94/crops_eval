@@ -1,9 +1,9 @@
 #!/bin/bash
 # Check of a CPU node of the IFC queue: storage, Python, internet, Earthdata login. Two minutes.
 #
-#     qsub argon/jobs/check_cpu.job
+#     bash argon/submit.sh argon/jobs/check_cpu.job
 #
-# Result: logs/check_cpu.o<job number>, last line CHECK PASSED or CHECK FAILED.
+# Result: logs/check_cpu.o<job number>, CHECK PASSED or CHECK FAILED before the end line.
 #$ -S /bin/bash
 #$ -cwd
 #$ -j y
@@ -11,4 +11,6 @@
 #$ -N check_cpu
 #$ -q IFC
 #$ -pe smp 2
+source argon/env.sh || exit 1
+source argon/job_start.sh "$@"
 bash argon/check.sh cpu

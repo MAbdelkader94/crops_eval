@@ -75,6 +75,78 @@ def test_a_stopped_run_continues_where_it_stopped(result):
     assert not model.training
 
 
+def synthetic_run(cfg, run_id, **hp):
+    """A copy of the U-Net run of fold 2021 under another name, with other settings."""
+    from cropmap import runs
+    exp = runs.load_experiments(Path(cfg["paths"]["work"]).parent / "experiments_synthetic.yaml")
+    run = dict(runs.find(runs.expand(exp, cfg["years"], tiers=["demo"]), "loyo-unet-y2021-d123-b100-full-s0"))
+    run["run_id"] = run_id
+    run["hp"] = dict(run["hp"], **hp)
+    return run
+
+
+def test_the_log_and_the_history_show_how_the_gpu_is_used(result):
+    cfg, a, b = result
+    hist = pd.read_csv(cfg.path("runs", "loyo-unet-y2020-d123-b100-full-s0") / "history.csv")
+    assert {"chips_per_second", "data_wait", "gpu_mem_gb", "val_seconds", "save_seconds", "top_share"} <= set(hist.columns)
+    assert hist["data_wait"].between(0, 1).all() and (hist["chips_per_second"] > 0).all()
+    rec = json.load(open(cfg.path("runs", "loyo-unet-y2020-d123-b100-full-s0") / "run.json"))
+    start = rec["starts"][0]
+    assert start["from_epoch"] == 0 and "torch" in start["packages"] and start["host"] and rec["commit"] == start["commit"]
+    assert rec["passes_per_epoch"] == 1
+
+
+def test_the_state_to_continue_is_not_written_in_every_epoch(result, monkeypatch):
+    cfg, a, b = result
+    from cropmap import train
+    saved = []
+    real = train.save_atomic
+    monkeypatch.setattr(train, "save_atomic", lambda obj, path: (saved.append(path.name), real(obj, path))[1])
+    log = []
+    assert train.train_run(cfg, synthetic_run(cfg, "throttle-test", epochs=3, patience=3), log=log.append) == "done"
+    assert "last.pt" not in saved and "best.pt" in saved            # three short epochs: far less than 15 minutes
+    assert "data wait" in log[-1] and "chips/s" in log[-1]
+    saved.clear()
+    run = synthetic_run(cfg, "throttle-test-0", epochs=3, patience=3, checkpoint_minutes=0)
+    assert train.train_run(cfg, run, log=log.append) == "done"
+    assert saved.count("last.pt") == 2                              # after epoch 1 and 2, not after the last one
+
+
+def test_a_damaged_checkpoint_does_not_block_the_run(result):
+    cfg, a, b = result
+    from cropmap import train
+    run = synthetic_run(cfg, "damaged-test", epochs=2, patience=2)
+    assert train.train_run(cfg, run, max_hours=1e-9, log=lambda *x: None) == "stopped"
+    rd = cfg.path("runs", "damaged-test")
+    (rd / "last.pt").write_bytes((rd / "last.pt").read_bytes()[:2000])          # the write was cut
+    log = []
+    assert train.train_run(cfg, run, log=log.append) == "done"
+    assert any("last.pt cannot be read" in s for s in log) and (rd / "last.pt.damaged").exists()
+    assert list(pd.read_csv(rd / "history.csv")["epoch"]) == [1, 2]
+    assert len(json.load(open(rd / "run.json"))["starts"]) == 2                 # both starts are on record
+
+
+def test_a_run_continues_only_with_the_chips_it_started_with(result):
+    cfg, a, b = result
+    from cropmap import train
+    run = synthetic_run(cfg, "chips-test", epochs=2, patience=2)
+    assert train.train_run(cfg, run, max_hours=1e-9, log=lambda *x: None) == "stopped"
+    f = cfg.path("runs", "chips-test") / "chips_train.parquet"
+    pd.read_parquet(f).iloc[1:].to_parquet(f, index=False)                      # as if the chip index was built again
+    with pytest.raises(RuntimeError, match="the chips of this run changed"):
+        train.train_run(cfg, run, log=lambda *x: None)
+
+
+def test_a_small_set_makes_the_same_number_of_epochs(result):
+    cfg, a, b = result
+    from cropmap import train
+    run = synthetic_run(cfg, "small-test", epochs=2, patience=2, min_steps=40, train_chips_per_year=4)
+    assert train.train_run(cfg, run, log=lambda *x: None) == "done"
+    rec = json.load(open(cfg.path("runs", "small-test") / "run.json"))
+    assert rec["passes_per_epoch"] > 1 and rec["passes_per_epoch"] * 2 * rec["steps_per_epoch"] >= 40
+    assert len(pd.read_csv(cfg.path("runs", "small-test") / "history.csv")) == 2
+
+
 def test_maps_and_product_file(result):
     cfg, a, b = result
     root = Path(cfg["paths"]["work"]) / "products"

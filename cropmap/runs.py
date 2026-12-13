@@ -14,7 +14,7 @@ from .common import read_json
 ROOT = Path(__file__).resolve().parents[1]
 HP_KEYS = ("epochs", "patience", "batch_size", "accumulate", "lr", "encoder_lr_mult", "weight_decay", "warmup_epochs",
            "amp", "class_weights", "select_metric", "train_chips_per_year", "val_fraction", "jitter", "workers",
-           "stride", "predict_batch", "min_steps")
+           "stride", "predict_batch", "min_steps", "checkpoint_minutes", "full_resolution")
 AXES = ("dates", "budget", "mode", "coords", "seed")
 
 
@@ -123,7 +123,7 @@ def run_dir(cfg, run_id):
 
 
 def train_status(cfg, run):
-    """'none', 'running', 'stopped' or 'done' for the training of a run ('n/a' for a released checkpoint)."""
+    """'none', 'running', 'stopped', 'failed' or 'done' for the training of a run ('n/a' for a released checkpoint)."""
     if run["family"] == "released":
         return "n/a"
     s = read_json(run_dir(cfg, run["run_id"]) / "status.json")

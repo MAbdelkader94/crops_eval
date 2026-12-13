@@ -60,3 +60,31 @@ def test_prithvi_and_terramind_builders():
     with torch.no_grad():
         assert t(torch.randn(1, 6, 3, 224, 224)).shape == (1, 13, 224, 224)
     assert not t.accepts_coords and t.scale is not None            # inputs are rescaled to the statistics of the encoder
+
+
+def test_every_network_decides_pixel_by_pixel():
+    """The classification layer of the TerraTorch networks sees 224 by 224 values, like the one of the U-Net.
+
+    Without the two learned upsampling steps it sees 56 by 56 and the result is stretched four times.
+    """
+    pytest.importorskip("terratorch")
+
+    def classifier_input(model, layer):
+        seen = {}
+        hook = layer.register_forward_hook(lambda module, inputs, output: seen.update(shape=tuple(inputs[0].shape)))
+        with torch.no_grad():
+            out = model(torch.zeros(1, 6, 3, 224, 224))
+        hook.remove()
+        assert out.shape == (1, 13, 224, 224)
+        return seen["shape"][-2:]
+
+    for backbone in ("prithvi_eo_v2_tiny_tl", "terramind_v1_tiny"):
+        mdef = dict(family="terratorch", backbone=backbone, indices=[2, 5, 8, 11])
+        full = models.build({"model_def": mdef}, 3, pretrained=False).eval()               # the default
+        assert classifier_input(full, full.net.head.head) == (224, 224)
+        encoder = {id(p) for p in full.encoder_parameters()}
+        assert all(id(p) not in encoder for p in full.net.head.parameters())               # trained with the decoder
+        quarter = models.build({"model_def": mdef, "hp": {"full_resolution": False}}, 3, pretrained=False).eval()
+        assert classifier_input(quarter, quarter.net.head) == (56, 56)
+    unet = models.build(run_of("smp", arch="Unet", encoder="resnet18"), 3).eval()
+    assert classifier_input(unet, unet.net.segmentation_head) == (224, 224)

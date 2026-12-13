@@ -88,6 +88,26 @@ else
 fi
 
 echo
+echo "--- commands the jobs rely on"
+# qstat: a job leaves a run or a stage alone while another job that holds it is alive (cropmap/queue.py, crops_lock)
+# git:   every result carries the version of the code (argon/job_start.sh)
+if [ -n "${JOB_ID:-}" ]; then
+    if qstat -j "$JOB_ID" >/dev/null 2>&1; then
+        row "qstat on this node" OK
+    else
+        row "qstat on this node" "FAILED: two jobs on the same run would not see each other"
+        fail=1
+    fi
+fi
+if code_version="$(git rev-parse --short HEAD 2>/dev/null)"; then
+    row "git on this node" "OK, code $code_version ($(git --version))"
+else
+    row "git on this node" "FAILED: results would carry no version of the code"
+    fail=1
+fi
+row "GPU given to this job (CUDA_VISIBLE_DEVICES)" "${CUDA_VISIBLE_DEVICES:-not set}"
+
+echo
 if [ "$fail" = 0 ]; then
     echo "CHECK PASSED"
 else

@@ -304,6 +304,23 @@ def finalize(cfg, year, scratch, grid, block=2048):
     pd.DataFrame(scratch.progress["scenes"]).to_csv(cfg.path("hls", f"scenes_{year}.csv"), index=False)
 
 
+def earthdata_login():
+    """Log in to NASA Earthdata with the file ~/.netrc (or the variables EARTHDATA_USERNAME and EARTHDATA_PASSWORD).
+
+    The default of the library would ask for the user name at the keyboard when it finds neither. Inside a
+    batch job there is no keyboard, so the reason is said in one sentence instead.
+    """
+    import earthaccess
+    for strategy in ("netrc", "environment"):
+        try:
+            if earthaccess.login(strategy=strategy).authenticated:
+                return
+        except Exception:  # noqa: BLE001  this way of logging in is not set up, try the next
+            pass
+    raise RuntimeError("no Earthdata login. The file ~/.netrc is missing, has no line for urs.earthdata.nasa.gov, "
+                       "or its user name or password is not accepted. See argon/README.md, section 3.1.")
+
+
 def build_year(cfg, year, max_hours=0, tiles=None):
     """Search, download and stack the scenes of one year. Returns True when the year is complete."""
     import earthaccess
@@ -313,7 +330,7 @@ def build_year(cfg, year, max_hours=0, tiles=None):
         print(f"   {year}: stack exists")
         return True
     t0 = time.time()
-    earthaccess.login()
+    earthdata_login()
     grid = load_grid(cfg)
     mask = domain_mask(cfg)
     picks = search_year(cfg, year)

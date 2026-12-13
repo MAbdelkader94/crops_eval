@@ -6,6 +6,11 @@ Three rules keep the comparison of models fair:
   2. budgets are nested: the chips of the 1% budget are part of the 10% budget, which is part of 100%
   3. validation chips come from whole HUC10 watersheds of the training region and training years, so the
      held-out year and the held-out subbasins play no role in the choice of the checkpoint
+
+A chip belongs to the subbasin that covers most of it, so a chip at a border also covers pixels of the
+neighbour, and the random shift of the training window (jitter) reaches further. The labels of such
+pixels are not used: no_label_units gives the units whose labels a dataset must ignore (the held-out
+subbasins for training and validation, and the validation watersheds for training).
 """
 from pathlib import Path
 
@@ -54,11 +59,20 @@ def eligible(index, cfg):
 
 
 def select(index, run, cfg, blocks):
-    """Training and validation chips of a leave-one-year-out run.
+    """Training and validation chips of a leave-one-year-out run: (train, val), two tables of rows of index."""
+    s = split(index, run, cfg, blocks)
+    return s["train"], s["val"]
+
+
+def split(index, run, cfg, blocks):
+    """Everything about the data of a leave-one-year-out run.
 
     index  table of scripts/11_chip_index.py: chip, row, col, year, huc8, huc10, valid, domain, n1..n13
     run    dictionary of cropmap.runs.expand with train_years, test_block, budget, seed, hp
-    Returns (train, val), two tables with the rows of index that are used.
+    Returns a dictionary:
+        train, val    tables with the rows of index that are used
+        held_huc8     subbasins of the held-out block (no label of them is used)
+        val_huc10     watersheds kept for validation (no label of them is used for training)
     """
     hp = run["hp"]
     held = set(held_out_huc8(blocks, run["test_block"])) if run.get("test_block") else set()
@@ -86,7 +100,21 @@ def select(index, run, cfg, blocks):
 
     train = take(pool[~is_val], n_train).drop(columns="rank_key").reset_index(drop=True)
     val = take(pool[is_val], n_val).drop(columns="rank_key").reset_index(drop=True)
-    return train, val
+    return dict(train=train, val=val, held_huc8=sorted(held), val_huc10=sorted(str(u) for u in val_units))
+
+
+def no_label_units(cfg, huc8=(), huc10=()):
+    """Lookup for the unit raster <work>/units/huc12.tif: True for the units whose labels must not be used.
+
+    The raster holds the index of the HUC12 unit of every pixel (0 = outside the domain), and
+    <work>/units/huc12.csv gives the code of each index. The result is a boolean array that is indexed
+    with the values of the raster.
+    """
+    meta = pd.read_csv(cfg.path("units", "huc12.csv"), dtype=str)
+    idx = meta["index"].astype(int).to_numpy()
+    drop = np.zeros(max(int(idx.max()) + 1, 2 ** 16), dtype=bool)      # any value of the uint16 raster can be looked up
+    drop[idx] = (meta["huc12"].str[:8].isin(set(huc8)) | meta["huc12"].str[:10].isin(set(huc10))).to_numpy()
+    return drop
 
 
 def class_weights(train, mode="auto", n_classes=13, clip=(0.25, 4.0)):

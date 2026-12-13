@@ -15,7 +15,7 @@ defaults:
   seed: 0
   epochs: 40
   patience: 8                 # epochs without improvement of the selection metric before stopping
-  min_steps: 1500             # small training sets get more epochs (and patience) until they reach this many updates
+  min_steps: 1500             # a small training set is repeated inside each epoch until the run makes this many updates
   batch_size: 16
   accumulate: 1               # gradient accumulation steps (effective batch = batch_size x accumulate)
   lr: 1.0e-4                  # learning rate of the decoder and of models trained from scratch
@@ -29,6 +29,10 @@ defaults:
   val_fraction: 0.10          # Iowa regime: share of the HUC10 units of the training region kept for validation
   jitter: 112                 # Iowa regime: random shift of the training window in pixels (0 = fixed chips)
   workers: 8
+  checkpoint_minutes: 15      # the state needed to continue an interrupted run is written this often (several GB for
+                              # the large encoders, so not in every epoch). At most this much training is repeated
+  full_resolution: true       # networks of TerraTorch: bring the decoder output from 56 to 224 pixels with two learned
+                              # steps, so that every network decides pixel by pixel like the U-Net (cropmap/models)
   stride: 112                 # inference: step of the 224 pixel window, class scores are averaged in the overlap
   predict_batch: 32
 
@@ -111,9 +115,10 @@ reduced_folds: [2019, 2020, 2023, 2025]
 # ------------------------------------------------------------------ tiers (run in this order)
 tiers:
   pilot:
-    about: small runs that check the whole chain on the cluster before the real ones (minutes each)
+    about: small runs that check the whole chain on the cluster before the real ones (minutes each). Every model
+      is built once, and the log gives the speed and the GPU memory of each
     regime: loyo
-    models: [unet, prithvi_v2_300, lgbm]
+    models: [unet, prithvi_v1_100, prithvi_v2_300, terramind_base, lgbm]
     folds: [2023]
     overrides: {epochs: 2, train_chips_per_year: 150, patience: 2, min_steps: 0}
     tag: pilot

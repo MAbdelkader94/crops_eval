@@ -1,4 +1,5 @@
 # environments and caches
+.claude/
 .venv/
 .venv_install.log
 __pycache__/
