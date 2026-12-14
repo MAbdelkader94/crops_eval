@@ -59,16 +59,15 @@ def units(cfg):
     out = cfg.path("units", mkdir=True)
     out.mkdir(parents=True, exist_ok=True)
     # HUC12
-    g = gpd.read_file(data / "units_huc12.geojson").to_crs(crs)
+    g = grid.read_polygons(data / "units_huc12.geojson", crs)
     g = g.sort_values("huc12").reset_index(drop=True)
     g["index"] = np.arange(1, len(g) + 1)
     rasterize(g, g["index"], out / "huc12.tif", t, w, h, crs, "uint16")
     g["area_km2"] = g.geometry.area / 1e6
     g[["index", "huc12", "huc10", "huc8", "name", "area_km2"]].to_csv(out / "huc12.csv", index=False)
     # counties, with the share of each county that lies inside the domain
-    dom = gpd.read_file(data / "domain_huc8_iowa.geojson").to_crs(crs)
-    union = dom.geometry.union_all() if hasattr(dom.geometry, "union_all") else dom.unary_union
-    c = gpd.read_file(data / "units_counties.geojson").to_crs(crs)
+    union = grid.merged(grid.read_polygons(data / "domain_huc8_iowa.geojson", crs))
+    c = grid.read_polygons(data / "units_counties.geojson", crs)
     c = c[c.intersects(union)].sort_values("GEOID").reset_index(drop=True)
     c["index"] = np.arange(1, len(c) + 1)
     c["area_km2"] = c.geometry.area / 1e6

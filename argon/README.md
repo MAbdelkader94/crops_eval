@@ -235,7 +235,7 @@ bash argon/report.sh
 
 The job must have the state `ended, exit code 0`. The line before the end line of the log says how
 many tests passed, with no `failed` and no `error` (63 passed when the job was last run, in December
-2026. Tests were added since: 105 pass on the laptop). If a test fails, send the report and do not go on.
+2026. Tests were added since: 116 pass on the laptop). If a test fails, send the report and do not go on.
 
 Run the tests again after every update that says `Python files changed`.
 
@@ -478,7 +478,7 @@ One rule reads every log:
 | Last line of the log | Meaning |
 |---|---|
 | `JOB END ... exit code 0` | the job finished well |
-| `JOB END ... exit code` with another number | the job failed. The lines above the end line say why |
+| `JOB END ... exit code` with another number | the job failed. The lines above the end line say why. A line `STOPPED at line ...` names the command that failed |
 | no `JOB END` line | the job is still running, or it was stopped from outside (cancelled, or interrupted and not started again yet) |
 
 A job that was interrupted and started again writes a second pair of `JOB START` lines into the same
@@ -707,8 +707,19 @@ Measured on Argon between 4 and 6 December 2026:
 - step A1 (`prepare`) was started. It stopped twice at the download of the benchmark file of 2020 with
   an error 500 of the server. The first correction (try again) was not the cause. The file was already
   complete, and the server answers 500 when it is asked for the rest of a complete file. Both are
-  corrected. The benchmark of 2018 and 2019 was on disk at that time. The result of the job after the
-  second correction has not been reported yet
+  corrected. The benchmark of 2018 and 2019 was on disk at that time
+- step A1 was submitted again on 2026-12-06 (job 6868117). The benchmark of all 8 years (2018 to 2025),
+  the grid and the raster of the watersheds were made. The job then stopped at the raster of the
+  counties with a `TopologyException`: three of the 57 subbasin outlines of the domain cross
+  themselves. Corrected: such outlines are repaired when they are read. A1 has to be submitted once more
+- `bash argon/report.sh` worked on a login node on 2026-12-13 (first use of the new scripts on Argon)
+- `bash argon/submit.sh` and the start and end lines of the logs worked on 2026-12-13. The tests passed
+  on a compute node (104 passed, 1 skipped because the node has a scheduler), and both checks passed with
+  their new parts: `qstat` and `git` (1.8.3.1) answer on the compute nodes, and a GPU job is given one GPU
+  (`CUDA_VISIBLE_DEVICES` 0)
+- the first jobs with a lock (`prepare` and `hls` of 2023, submitted the same day) ended at once with
+  exit code 1 and no message. Cause: the job files stop at the first failing command, and reading a lock
+  that did not exist yet counted as one. Corrected, and a job that stops now names the command
 
 Not run on Argon yet:
 

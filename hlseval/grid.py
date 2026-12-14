@@ -30,6 +30,41 @@ def write_profile(transform, width, height, crs="EPSG:5070", dtype="uint8", noda
                 BIGTIFF="IF_SAFER")
 
 
+# ------------------------------------------------------------------ polygons
+def _areas_only(geom):
+    """The parts of a repaired geometry that have an area. The repair can leave lines of zero width."""
+    import shapely
+    if geom.geom_type in ("Polygon", "MultiPolygon"):
+        return geom
+    parts = [p for p in shapely.get_parts(geom) if p.geom_type in ("Polygon", "MultiPolygon")]
+    return shapely.union_all(parts)
+
+
+def read_polygons(path, crs=None):
+    """Read a file of polygons, on crs when given, and repair the outlines that cross themselves.
+
+    The web services of step 0 round the coordinates. A rounded outline can touch or cross itself. Such
+    a polygon can be drawn on the grid, but merging or intersecting it stops with a TopologyException.
+    The repair keeps the area of the polygon. It says how many outlines it repaired.
+    """
+    import geopandas as gpd
+    import shapely
+    g = gpd.read_file(path)
+    if crs is not None:
+        g = g.to_crs(crs)
+    bad = ~g.geometry.is_valid.to_numpy()
+    if bad.any():
+        geoms = [_areas_only(shapely.make_valid(x)) if b else x for x, b in zip(g.geometry, bad)]
+        g = g.set_geometry(gpd.GeoSeries(geoms, index=g.index, crs=g.crs))
+        print(f"   {Path(path).name}: {int(bad.sum())} of {len(g)} outlines crossed themselves, repaired")
+    return g
+
+
+def merged(gdf):
+    """One geometry that covers all polygons of the table."""
+    return gdf.geometry.union_all() if hasattr(gdf.geometry, "union_all") else gdf.unary_union
+
+
 def windows(width, height, block):
     for r in range(0, height, block):
         for c in range(0, width, block):

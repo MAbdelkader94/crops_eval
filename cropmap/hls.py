@@ -18,6 +18,7 @@ The work is done tile by tile in files on disk that are mapped to memory, so tha
 memory, can be stopped at any time and continues where it stopped. Downloaded granules are deleted
 after use unless hls.keep_raw is set.
 """
+import os
 import re
 import shutil
 import time
@@ -32,22 +33,25 @@ from .common import FMASK_NODATA, S30_BANDS, load_grid, read_json, write_json
 # ------------------------------------------------------------------ domain mask
 def domain_mask(cfg):
     """uint8 raster, 1 inside the domain plus a buffer. Written to <work>/units/domain_mask.tif on first use."""
-    import geopandas as gpd
     import rasterio
+    from hlseval.grid import merged, read_polygons
     from rasterio import features
     p = cfg.path("units", "domain_mask.tif", mkdir=True)
     t, w, h, crs = load_grid(cfg)
     if p.exists():
         with rasterio.open(p) as src:
             return src.read(1).astype(bool)
-    dom = gpd.read_file(Path(cfg["paths"]["data"]) / "domain_huc8_iowa.geojson").to_crs(crs)
-    geom = dom.geometry.union_all() if hasattr(dom.geometry, "union_all") else dom.unary_union
+    geom = merged(read_polygons(Path(cfg["paths"]["data"]) / "domain_huc8_iowa.geojson", crs))
     geom = geom.buffer(float(cfg["hls"]["domain_buffer_m"]))
     arr = features.rasterize([(geom, 1)], out_shape=(h, w), transform=t, fill=0, dtype="uint8")
     prof = dict(driver="GTiff", height=h, width=w, count=1, dtype="uint8", crs=crs, transform=t, nodata=0,
                 compress="deflate", tiled=True, blockxsize=512, blockysize=512)
-    with rasterio.open(p, "w", **prof) as dst:
+    # the years run as separate jobs at the same time: each writes its own file and puts it in place in one
+    # step, so that no job ever reads half a file
+    tmp = p.with_name(f"{p.stem}.{os.getpid()}.part.tif")
+    with rasterio.open(tmp, "w", **prof) as dst:
         dst.write(arr, 1)
+    os.replace(tmp, p)
     return arr.astype(bool)
 
 
@@ -114,13 +118,12 @@ def rank_candidates(cands, cloud_pref=30.0, min_coverage=90.0, max_fill=2):
 def search_year(cfg, year):
     """Find the scenes of one year. Returns and stores the picks: one {tile: [granules]} per window."""
     import earthaccess
-    import geopandas as gpd
+    from hlseval.grid import merged, read_polygons
     h = cfg["hls"]
     out_p = cfg.path("hls", f"picks_{year}.json", mkdir=True)
     if out_p.exists():
         return read_json(out_p)
-    dom = gpd.read_file(Path(cfg["paths"]["data"]) / "domain_huc8_iowa.geojson").to_crs("EPSG:4326")
-    geom = dom.geometry.union_all() if hasattr(dom.geometry, "union_all") else dom.unary_union
+    geom = merged(read_polygons(Path(cfg["paths"]["data"]) / "domain_huc8_iowa.geojson", "EPSG:4326"))
     geom = geom.buffer(0.05)
     bbox = domain_bbox(cfg)
     picks = []

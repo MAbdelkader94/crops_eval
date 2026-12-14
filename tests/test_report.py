@@ -120,6 +120,7 @@ if [ "$1" = scripts/22_run_queue.py ] && [ "$2" = --list ]; then
     echo " tier                                   run_id   train epoch  best hours maps                           problem"
     echo "pilot  pilot-loyo-unet-y2023-d123-b100-full-s0    done     2 0.412  0.05  1/1"
     echo "   t0                     released-released_v1     n/a                    1/8"
+    echo "   t0                        released-other_v9     n/a                    0/8"
     echo "   t2        loyo-unet-y2018-d123-b100-full-s0 running     7 0.431        0/1"
     echo "   t2        loyo-unet-y2019-d123-b100-full-s0  failed     3 0.200        0/1 RuntimeError: CUDA out of memory"
     echo "   t2        loyo-unet-y2020-d123-b100-full-s0    none                    0/1"
@@ -320,11 +321,12 @@ def test_progress_on_disk(on_argon):
     assert "2 products, 2 maps, 2 products evaluated" in part           # the map that is being written does not count
     assert "half-written" not in part
     # the list of the runs, from the made-up Python
-    assert "table of the runs (python scripts/22_run_queue.py --list): 6 runs" in part
+    assert "table of the runs (python scripts/22_run_queue.py --list): 7 runs" in part
     assert "t2           4 runs:  1 done, 1 running, 1 failed, 1 none" in part
     rows = part.split("runs that were started and are not complete")[1]
     assert "released-released_v1" in rows and "y2018" in rows and "y2019" in rows and "CUDA out of memory" in rows
     assert "y2020" not in rows and "y2021" not in rows and "pilot-loyo" not in rows
+    assert "released-other_v9" not in rows          # a model without training and without a map has not started
 
 
 def test_gpu_lines_and_results(on_argon):

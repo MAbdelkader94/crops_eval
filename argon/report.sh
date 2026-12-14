@@ -632,7 +632,7 @@ report() {
                     if (!($1 in seen)) { seen[$1] = 1; tiers[++nt] = $1 }
                     cnt[$1, $3]++; per[$1]++
                     m = maps(); split(m, ab, "/")
-                    started = ($3 != "none" || ab[1] + 0 > 0)
+                    started = (($3 != "none" && $3 != "n/a") || ab[1] + 0 > 0)
                     complete = (($3 == "done" || $3 == "n/a") && ab[1] == ab[2])
                     if (started && !complete) { nopen++; if (nopen <= 40) { gsub(/  +/, "  "); rows[nopen] = $0 } }
                 }

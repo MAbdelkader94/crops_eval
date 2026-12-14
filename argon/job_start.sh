@@ -12,7 +12,8 @@
 #     JOB END  <name>  job <id>  task <task>  exit code <N>  <minutes> min  <date and time>
 #
 #     exit code 0        the job finished well
-#     another code       the job failed, the lines above the end line say why
+#     another code       the job failed, the lines above the end line say why (a line STOPPED at line ...
+#                        names the command that failed)
 #     no JOB END line    the job is still running, or it was stopped from outside (cancelled, interrupted)
 #
 # A job that was interrupted and started again by the scheduler writes a second JOB START block to the same log.
@@ -56,6 +57,19 @@ crops_end() {
 }
 trap crops_end EXIT
 
+# ------------------------------------------------------------------ why a job stopped
+# Most job files stop at the first failing command (set -e). The command that stopped the job is named in
+# the log, so that a job never ends with an exit code and no reason. Written to the error stream, which the
+# job files join to the log (-j y). In a job file without set -e, a failing command does not stop the job
+# and nothing is written.
+crops_stopped() {
+    case "$-" in
+        *e*) echo "STOPPED at line $2: this command failed with exit code $1:   $3" >&2 ;;
+    esac
+}
+set -E                                            # also inside the functions of this file
+trap 'crops_stopped "$?" "$LINENO" "$BASH_COMMAND"' ERR
+
 # ------------------------------------------------------------------ one job per stage
 # crops_lock <stage>     for the stages that write shared files: prepare, hls_<year>, chips, public_chips, evaluate.
 # Two jobs on the same stage would write to the same files. The first job writes its number to
@@ -65,7 +79,9 @@ trap crops_end EXIT
 crops_lock() {
     local stage="$1" other
     mkdir -p logs/locks
-    other="$(cat "logs/locks/$stage" 2>/dev/null)"
+    # "|| true": the job files stop at the first failing command (set -e), and a lock that does not exist
+    # yet is not a failure
+    other="$(cat "logs/locks/$stage" 2>/dev/null || true)"
     if [ -n "$other" ] && [ "$other" != "$crops_me" ] && qstat -j "${other%%.*}" >/dev/null 2>&1; then
         echo "STOPPED: job ${other%%.*} is already working on '$stage'. This job did nothing. Wait for that job, then submit again."
         exit 2

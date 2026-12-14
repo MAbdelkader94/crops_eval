@@ -155,6 +155,36 @@ def test_one_job_per_stage(clone):
     assert code == 0 and "WORKING" in out
 
 
+LOCKING_JOBS = sorted(p.name for p in (ROOT / "argon" / "jobs").glob("*.job") if "crops_lock" in p.read_text())
+
+
+@pytest.mark.parametrize("job", LOCKING_JOBS)
+def test_the_first_job_of_a_stage_gets_past_the_lock(clone, job):
+    """The head of the real job file, as far as its lock, when no job ever worked on the stage.
+
+    On Argon the first jobs prepare and hls ended at once with exit code 1 and no message: the job files
+    stop at the first failing command (set -e), and reading a lock that does not exist yet counted as one.
+    """
+    repo, sge = clone
+    lines = (ROOT / "argon" / "jobs" / job).read_text().splitlines()
+    first = next(k for k, line in enumerate(lines) if line.startswith("source argon/job_start.sh"))
+    last = next(k for k, line in enumerate(lines) if line.startswith("crops_lock"))
+    head = "\n".join(lines[first:last + 1])
+    assert not (repo / "logs" / "locks").exists()
+    code, out = bash(repo, head + "\necho AFTER THE LOCK\n", sge, JOB_ID="301", SGE_TASK_ID="2023", JOB_NAME=job[:-4])
+    assert code == 0 and "AFTER THE LOCK" in out, out
+    assert "exit code 0" in out.splitlines()[-1]
+
+
+def test_a_job_that_stops_at_once_says_why(clone):
+    """A command of the frame that fails must leave a line in the log, not only the exit code."""
+    repo, sge = clone
+    code, out = bash(repo, "source argon/job_start.sh; set -e; cat no_such_file 2>/dev/null; echo NOT REACHED",
+                     JOB_ID="302", JOB_NAME="prepare")
+    assert code == 1 and "NOT REACHED" not in out
+    assert "STOPPED at line" in out and "cat no_such_file" in out and "exit code 1" in out.splitlines()[-1]
+
+
 # ------------------------------------------------------------------ submit.sh
 def test_submit_records_the_job(clone):
     repo, sge = clone

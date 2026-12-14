@@ -24,10 +24,10 @@ Updated in place. One line per step of [argon/README.md](../argon/README.md).
 | Stage | Step | State | Date | Entry |
 |---|---|---|---|---|
 | Setup | 2.3 environment on Argon | done | 2026-12-04 | 1 |
-| Setup | 3.3 `check_cpu`, `check_gpu` | passed in their first form. To run again: the checks have new parts | December 2026 | 2 |
-| Setup | 4 tests | 63 passed. To run again after the update of entry 5 | December 2026 | 3 |
-| A | A1 `prepare` | **waiting for the report of the operator** | | 4 |
-| A | A2 HLS of 2023 | not started | | |
+| Setup | 3.3 `check_cpu`, `check_gpu` | passed with the new parts (jobs 6924556, 6924558) | 2026-12-13 | 8 |
+| Setup | 4 tests | 104 passed, 1 skipped as intended (job 6924555, code 2a5efb9). To run again after the update of entry 8 | 2026-12-13 | 8 |
+| A | A1 `prepare` | partial: benchmark of 8 years, grid and watershed raster are on disk. Stopped at the county raster (outlines that cross themselves, entry 7). Submitted again before the correction was on GitHub: ended at once at the lock (entry 8). Both corrected, **to submit again** | 2026-12-13 | 8 |
+| A | A2 HLS of 2023 | submitted once, ended at once at the lock (entry 8). Nothing was downloaded. Corrected, **to submit again** | 2026-12-13 | 8 |
 | A | A3 chip table | not started | | |
 | A | A4 released model on 2023 | not started | | |
 | A | A5 evaluation of 2023 | not started | | |
@@ -37,7 +37,7 @@ Updated in place. One line per step of [argon/README.md](../argon/README.md).
 | B | B4 pilot | not started | | |
 | C | main experiment (`t0`, `t1`, `t2`) | not started | | |
 | D | extra experiments | not started | | |
-| Workflow | `update.sh`, `submit.sh`, `report.sh`, `JOB START` and `JOB END` lines | tested on a laptop only. First use on Argon is the next step | 2026-12-12 | 5 |
+| Workflow | `update.sh`, `submit.sh`, `report.sh`, `JOB START` and `JOB END` lines | `report.sh`, `submit.sh` and the lines of the logs work on Argon. The lock of a stage stopped the first job of each stage: corrected, to see on Argon. `update.sh` has not taken a new code on Argon yet | 2026-12-13 | 8 |
 | Training code | review before the first training: output resolution, border labels, checkpoints, GPU numbers | changed and tested on a laptop only. First use on a GPU is the pilot (B4) | 2026-12-12 | 6 |
 | IDAS | is the share visible in an IDAS session? | not known. The six checks of [idas/README.md](../idas/README.md) tell | | |
 
@@ -199,7 +199,7 @@ Newest last.
   pilot (step B4) gives numbers
 - Open questions for the operator: none now. After the pilot: the three choices before tier `t1`
 
-### Next step on Argon (for entries 5 and 6)
+### Next step on Argon (for entries 5 and 6). Done on 2026-12-13, see entry 7
 
 The next step on Argon, in the folder `/Dedicated/lss-nasa-nfews/crops_paper1/crops_eval`, in this order.
 
@@ -224,6 +224,155 @@ git pull
 ```
 
 Fourth, make the first report and send all of it.
+
+```bash
+bash argon/report.sh
+```
+
+```bash
+cat ../report.txt
+```
+
+### 7. 2026-12-13, first report from Argon: A1 made the benchmark and stopped at the county raster
+
+- Date: report of 2026-12-13 16:47 CST. The job ran on 2026-12-06, 03:28 to 06:14
+- Stage and step: A1, and the first use of `argon/report.sh` on Argon
+- Code: the folder on Argon is at 2a5efb9, no file changed. The job ran with an older code, not
+  recorded in its log (the log has the old form). The correction is the commit that adds this entry
+- Job: `prepare` 6868117. Older logs in the report: `tests` 6855684 (63 passed in 307 s),
+  `check_cpu` 6854824 and `check_gpu` 6854827 (both `CHECK PASSED`)
+- What was run: `qsub argon/jobs/prepare.job` on 2026-12-06 (the form of that time). On 2026-12-13:
+  `git pull`, then `bash argon/report.sh`
+- Outcome: partial.
+  - made: the benchmark `ref/cdl13_<year>.tif` of all 8 years (2018 to 2025), `ref/grid.json`,
+    `units/huc12.tif`. The server answered 500 three times (confidence layer of 2020, 10 m file of
+    2024), and the new tries went through
+  - not made: `units/county.tif`, `units/chips.tif`. The job stopped in step 2 with
+    `TopologyException: side location conflict at 440563.9 1974138.5` when it merged the subbasins
+  - cause, reproduced on the laptop at the same coordinates: the outlines of 3 of the 57 subbasins of
+    `data/domain_huc8_iowa.geojson` cross themselves (07080104 Flint-Henderson, 10170203 Lower Big
+    Sioux, 10170204 Rock). The web service of step 0 rounds the coordinates to 5 decimals, and a rounded
+    outline can cross itself. Such polygons can be drawn on the grid, but not merged
+  - correction: polygons are read with `hlseval.grid.read_polygons`, which repairs such outlines and
+    says how many. The area of the three subbasins does not change (to 0.001 km2), the domain is
+    220 964 km2 as before. The domain file itself is not changed. Used in step 2 (domain, watersheds,
+    counties) and in the HLS step (domain mask, search of the scenes), which would have stopped at
+    the same place
+  - found on the way: the four HLS jobs that start together all wrote `units/domain_mask.tif` on
+    first use. Each now writes its own file and puts it in place in one step
+  - the report worked on a login node of Argon (122 lines). One fault in it: the released model was
+    listed under "runs that were started" although nothing ran. Corrected
+  - other numbers: 17 TB of 20 TB free, 227 runs in the table, no job in the scheduler, the Earthdata
+    file is found
+- Evidence: `report.txt` of 2026-12-13 16:47:45, with the end of `logs/prepare.o6868117`. Tests
+  `tests/test_vectors.py` (fail with the same error without the correction), 110 tests passed on the laptop at that time
+- Decision and next step: none settled. Next: get the correction with `bash argon/update.sh`, then
+  submit the tests, the two checks, A1 again and A2 (HLS of 2023), and send one report. The commands
+  are below
+- Open questions for the operator: none
+
+### Next step on Argon (for entry 7). Run on 2026-12-13 before the correction was on GitHub, see entry 8
+
+In the folder `/Dedicated/lss-nasa-nfews/crops_paper1/crops_eval`, in this order.
+
+First, get the correction. The answer must start with `UPDATED`. Any other answer: send it.
+
+```bash
+bash argon/update.sh
+```
+
+Second, submit five jobs. Each answer must start with `SUBMITTED`. If one says `NOT SUBMITTED`, stop
+and send that answer.
+
+```bash
+bash argon/submit.sh argon/jobs/tests.job
+```
+
+```bash
+bash argon/submit.sh argon/jobs/check_cpu.job
+```
+
+```bash
+bash argon/submit.sh argon/jobs/check_gpu.job
+```
+
+```bash
+bash argon/submit.sh argon/jobs/prepare.job
+```
+
+```bash
+bash argon/submit.sh -t 2023 argon/jobs/hls.job
+```
+
+Third, after about 20 minutes, make the report and send all of it. The HLS job will still be running
+then, that is expected.
+
+```bash
+bash argon/report.sh
+```
+
+```bash
+cat ../report.txt
+```
+
+### 8. 2026-12-13, second report: the tests and checks pass, `prepare` and `hls` end at once at the lock
+
+- Date: report of 2026-12-13 18:43 CST. Jobs submitted 17:57 to 17:58
+- Stage and step: setup 3.3 and 4, A1, A2
+- Code: 2a5efb9 for all five jobs (the corrections of entry 7 were not on GitHub yet, so
+  `bash argon/update.sh` had nothing to take. Its answer is not recorded)
+- Job: `tests` 6924555, `check_cpu` 6924556, `check_gpu` 6924558, `prepare` 6924560, `hls` 6924561 task 2023
+- What was run: the five `bash argon/submit.sh ...` commands of entry 7, then `bash argon/report.sh`
+- Outcome: partial.
+  - `tests`: finished, exit code 0, 104 passed and 1 skipped in 423 s. The skipped test is the one that
+    is not meant for a computer with a scheduler. The tests of the workflow scripts passed with the bash
+    and the git (1.8.3.1) of Argon
+  - `check_cpu` and `check_gpu`: finished, `CHECK PASSED`. New facts: `qstat` and `git` answer on the
+    compute nodes, and a GPU job is given one GPU (`CUDA_VISIBLE_DEVICES` 0)
+  - `submit.sh`: the five submissions are in `logs/submitted.tsv` with their code, and the report reads
+    their state, also of the array job
+  - `prepare` and `hls` 2023: failed, exit code 1 after 0 minutes. Their logs have the two `JOB START`
+    lines and the `JOB END` line and nothing between. Nothing was downloaded or written
+  - cause, reproduced on the laptop with the head of the real job files: these job files stop at the
+    first failing command (`set -e`), then take the lock of their stage. Reading a lock file that does
+    not exist yet failed, and that stopped the job without a word. The test of the lock ran without
+    `set -e`, so it did not see this
+  - correction: a missing lock file is not a failure. And a job that stops at a failing command now
+    writes `STOPPED at line N: this command failed with exit code C: <command>` before its end line
+- Evidence: `report.txt` of 2026-12-13 18:43:13. Tests `tests/test_argon_scripts.py` (the head of every
+  job file with a lock, and the line that names a failing command). 116 tests pass on the laptop
+- Decision and next step: none settled. Next: the corrections of entries 7 and 8 go to GitHub, then
+  the commands below
+- Open questions for the operator: none
+
+### Next step on Argon (for entry 8)
+
+Only after the assistant says that the corrections are on GitHub. In the folder
+`/Dedicated/lss-nasa-nfews/crops_paper1/crops_eval`, in this order.
+
+First, get the corrections. The answer must start with `UPDATED 2a5efb9 ->`. If it says
+`ALREADY UP TO DATE`, stop: the corrections are not on GitHub yet.
+
+```bash
+bash argon/update.sh
+```
+
+Second, submit three jobs. Each answer must start with `SUBMITTED`.
+
+```bash
+bash argon/submit.sh argon/jobs/tests.job
+```
+
+```bash
+bash argon/submit.sh argon/jobs/prepare.job
+```
+
+```bash
+bash argon/submit.sh -t 2023 argon/jobs/hls.job
+```
+
+Third, after about 20 minutes, make the report and send all of it. The HLS job will still be running
+then, that is expected.
 
 ```bash
 bash argon/report.sh

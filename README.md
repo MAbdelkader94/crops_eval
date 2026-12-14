@@ -74,7 +74,7 @@ python scripts/22_run_queue.py --list                         # all runs of the 
 
 ## What has been tested, and what has not
 
-Tested on a laptop (Windows, Python 3.12, CPU), 105 tests:
+Tested on a laptop (Windows, Python 3.12, CPU), 116 tests:
 
 - the experiment matrix: names, folds, held-out blocks, products
 - the splits: no chip of the test year or of the test subbasins in training or validation, validation
@@ -99,9 +99,13 @@ Tested on a laptop (Windows, Python 3.12, CPU), 105 tests:
 - the labels of held-out subbasins and of validation watersheds are not used, also inside chips at
   their border
 - every network decides pixel by pixel (the foundation models through two learned upsampling steps)
+- outlines of subbasins and counties that cross themselves (three of the 57 subbasins of the domain do,
+  because the web service rounds the coordinates) are repaired when they are read: the unit rasters
+  of step 2 and the domain mask of the HLS step are made, and the area of the domain does not change
 - the scripts of the workflow (`argon/submit.sh`, `argon/update.sh`, `argon/job_start.sh`,
   `argon/report.sh`) against a made-up scheduler: start and end line of every log, one job per stage,
-  refusals of a second submission and of an update while jobs are alive
+  refusals of a second submission and of an update while jobs are alive, the head of every real job
+  file as far as its lock, and a line that names the command that stopped a job
 - the import check of the setup: a package that fails or crashes Python is named, also when it only
   crashes after another package
 
