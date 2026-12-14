@@ -25,19 +25,19 @@ Updated in place. One line per step of [argon/README.md](../argon/README.md).
 |---|---|---|---|---|
 | Setup | 2.3 environment on Argon | done | 2026-12-04 | 1 |
 | Setup | 3.3 `check_cpu`, `check_gpu` | passed with the new parts (jobs 6924556, 6924558) | 2026-12-13 | 8 |
-| Setup | 4 tests | 104 passed, 1 skipped as intended (job 6924555, code 2a5efb9). To run again after the update of entry 8 | 2026-12-13 | 8 |
-| A | A1 `prepare` | partial: benchmark of 8 years, grid and watershed raster are on disk. Stopped at the county raster (outlines that cross themselves, entry 7). Submitted again before the correction was on GitHub: ended at once at the lock (entry 8). Both corrected, **to submit again** | 2026-12-13 | 8 |
-| A | A2 HLS of 2023 | submitted once, ended at once at the lock (entry 8). Nothing was downloaded. Corrected, **to submit again** | 2026-12-13 | 8 |
-| A | A3 chip table | not started | | |
-| A | A4 released model on 2023 | not started | | |
+| Setup | 4 tests | 115 passed, 1 skipped as intended (job 6929005, code f53b05e) | 2026-12-14 | 9 |
+| A | A1 `prepare` | done (job 6929006, 16 min): benchmark of 8 years, grid, rasters of the watersheds, counties and public chips | 2026-12-14 | 9 |
+| A | A2 HLS of 2023 | done (job 6929010 task 2023, 57 min): `stack_2023.tif` and `obs_2023.tif` are on disk. Its size and its share of valid pixels are not recorded yet | 2026-12-14 | 9 |
+| A | A3 chip table | **to submit**, together with A4 and B1 (entry 9) | | |
+| A | A4 released model on 2023 | **to submit**, first job on a GPU | | |
 | A | A5 evaluation of 2023 | not started | | |
-| B | B1 HLS of all years | not started | | |
+| B | B1 HLS of all years | **to submit**: 7 years are left | | |
 | B | B2 chip table of all years | not started | | |
 | B | B3 public chips | not started | | |
 | B | B4 pilot | not started | | |
 | C | main experiment (`t0`, `t1`, `t2`) | not started | | |
 | D | extra experiments | not started | | |
-| Workflow | `update.sh`, `submit.sh`, `report.sh`, `JOB START` and `JOB END` lines | `report.sh`, `submit.sh` and the lines of the logs work on Argon. The lock of a stage stopped the first job of each stage: corrected, to see on Argon. `update.sh` has not taken a new code on Argon yet | 2026-12-13 | 8 |
+| Workflow | `update.sh`, `submit.sh`, `report.sh`, `JOB START` and `JOB END` lines | all work on Argon. `update.sh` took a new code for the first time (2a5efb9 to f53b05e). The first job of each stage gets past the lock | 2026-12-14 | 9 |
 | Training code | review before the first training: output resolution, border labels, checkpoints, GPU numbers | changed and tested on a laptop only. First use on a GPU is the pilot (B4) | 2026-12-12 | 6 |
 | IDAS | is the share visible in an IDAS session? | not known. The six checks of [idas/README.md](../idas/README.md) tell | | |
 
@@ -50,6 +50,7 @@ Things that were settled once. Each line names the entry that holds the evidence
 | D1 | 2026-12-04 | Outside a job, every numerical library uses one thread (`argon/env.sh`). The login node has 80 cores and a limit of 16 GB for one program | 1 |
 | D2 | 2026-12-04 | The tests never use the real work folder: they remove `HLSEVAL_WORK` | 3 |
 | D3 | 2026-12-12 | Nothing is edited on Argon. The code is changed on the laptop and arrives with `bash argon/update.sh`. Jobs are submitted with `bash argon/submit.sh`. After every step one report is sent | 5 |
+| D4 | 2026-12-14 | Steps that do not need each other can be submitted together and sent in one report. Each has its own lock and its own log. A step that needs the result of another one waits for the report | 9 |
 
 Not settled yet, with the step that will settle it:
 
@@ -57,7 +58,8 @@ Not settled yet, with the step that will settle it:
 |---|---|
 | batch size and number of reading processes of each model on an A10 (23 GB) | the pilot, step B4 (chips per second, data wait, GPU memory) |
 | time of a real run, and of all tiers | the pilot, step B4 |
-| size of one HLS year on disk and time to build it | step A2 |
+| size of one HLS year on disk | the list of the folder `work/hls` in the next report (entry 9). The time is known: 57 minutes for 2023, one year alone |
+| time of the HLS years when four are built at the same time | step B1 |
 | whether IDAS is used as a second window | the six checks of `idas/README.md` |
 | the measure that selects the best epoch: mean IoU of 13 classes (now) or F1 of corn and soybean | the operator, before tier `t1` (section 10 of [experiment_design.md](experiment_design.md), point 2) |
 | the output resolution of the foundation models: pixel by pixel (now) or as TerraTorch builds them | the operator, before tier `t1` (point 5). The pilot shows the cost in speed and memory |
@@ -345,7 +347,7 @@ cat ../report.txt
   the commands below
 - Open questions for the operator: none
 
-### Next step on Argon (for entry 8)
+### Next step on Argon (for entry 8). Done on 2026-12-14, see entry 9
 
 Only after the assistant says that the corrections are on GitHub. In the folder
 `/Dedicated/lss-nasa-nfews/crops_paper1/crops_eval`, in this order.
@@ -373,6 +375,76 @@ bash argon/submit.sh -t 2023 argon/jobs/hls.job
 
 Third, after about 20 minutes, make the report and send all of it. The HLS job will still be running
 then, that is expected.
+
+```bash
+bash argon/report.sh
+```
+
+```bash
+cat ../report.txt
+```
+
+### 9. 2026-12-14, third report: the tests, A1 and A2 finish well
+
+- Date: report of 2026-12-14 14:44 CST. Update and submissions at 05:55
+- Stage and step: setup 4, A1, A2, and the first update of the code on Argon
+- Code: f53b05e for the three jobs. `logs/updates.log`: `UPDATED 2a5efb9 -> f53b05e   2026-12-14 05:55:06`
+- Job: `tests` 6929005, `prepare` 6929006, `hls` 6929010 task 2023
+- What was run: the commands of the next step of entry 8
+- Outcome: finished, all three with exit code 0.
+  - `tests`: 115 passed and 1 skipped in 476 s (9 min with the start of the job)
+  - `prepare`: `PREPARE DONE` after 16 min. Outlines that crossed themselves and were repaired: 26 of
+    2438 watersheds (HUC12), 3 of 57 subbasins, 77 of 739 counties. So the files of the web services have
+    such outlines in all three layers, not only in the one that stopped the job of entry 7
+  - `units/huc12.tif`: 245 515 220 pixels inside. At 900 m2 per pixel this is 220 964 km2, the area of the
+    domain (220 964 km2, entry 7)
+  - `units/county.tif`: 307 330 351 pixels inside (276 597 km2). It is larger than the domain because
+    every county that touches the domain is drawn whole, as far as the grid reaches
+  - `units/chips.tif`: 10 587 136 pixels inside. This is 211 chips of 224 by 224 pixels, exactly
+  - `hls` 2023: `HLS 2023 DONE` after 57 min, 135 of 135 tile windows. `hls/stack_2023.tif`,
+    `hls/obs_2023.tif` and `units/domain_mask.tif` are on disk
+  - the first job of each stage got past the lock. No job was stopped, so the line `STOPPED at line` has
+    not been seen on Argon
+  - free space: 16T of 20T (17T in the report of the day before). What one HLS year takes is not recorded
+- Evidence: `report.txt` of 2026-12-14 14:44:47. The report shows the last 10 lines of each log. The other
+  lines of the HLS log (scenes found per window, skipped scenes if any) are not recorded
+- Decision and next step: D4. A3 (chip table), A4 (released model on 2023) and B1 (HLS of the 7 other
+  years) are submitted together. They do not need each other: A4 reads only the stack of 2023, the chip
+  table uses the years whose stack is complete, and a stack gets its name only when it is complete. A5
+  (evaluation) needs the map of A4 and waits for the next report. The chip table gives the share of valid
+  and of clear pixels of 2023, which is the check of the stack
+- Open questions for the operator: none
+
+### Next step on Argon (for entry 9)
+
+No update is needed: the code on Argon (f53b05e) is the right one. In the folder
+`/Dedicated/lss-nasa-nfews/crops_paper1/crops_eval`.
+
+First, submit three jobs. Each answer must start with `SUBMITTED`.
+
+```bash
+bash argon/submit.sh argon/jobs/chips.job
+```
+
+```bash
+bash argon/submit.sh -N t0 argon/jobs/gpu.job --tier t0 --years 2023
+```
+
+```bash
+bash argon/submit.sh argon/jobs/hls.job
+```
+
+Second, some hours later or the next day, run these four commands one after the other and send all of
+it. The first lists the image files with their size. The second prints the lines of the image job of
+2023 that are not progress lines.
+
+```bash
+ls -lh ../work/hls
+```
+
+```bash
+grep -v "tile .* done" logs/hls.o6929010.2023
+```
 
 ```bash
 bash argon/report.sh

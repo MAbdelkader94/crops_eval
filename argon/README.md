@@ -242,7 +242,9 @@ Run the tests again after every update that says `Python files changed`.
 ## 5. Submit the jobs
 
 The rule for this whole section: **submit one step, wait until it has ended, make the report, send it,
-and submit the next step only when the report shows `ended, exit code 0` for the step.**
+and submit the next step only when the report shows `ended, exit code 0` for the step.** Steps that
+do not need each other can be submitted together when the next step of
+[docs/results_log.md](../docs/results_log.md) says so.
 
 Every step is submitted with `bash argon/submit.sh` and the words of the step. The script
 
@@ -720,21 +722,25 @@ Measured on Argon between 4 and 6 December 2026:
 - the first jobs with a lock (`prepare` and `hls` of 2023, submitted the same day) ended at once with
   exit code 1 and no message. Cause: the job files stop at the first failing command, and reading a lock
   that did not exist yet counted as one. Corrected, and a job that stops now names the command
+- on 2026-12-14 `bash argon/update.sh` took a new code for the first time, and three jobs finished well
+  with it: the tests (115 passed, 1 skipped, 9 min), step A1 (`prepare`, 16 min) and step A2 (the
+  satellite images of 2023, 57 min for 135 tile windows). The outlines that cross themselves were
+  repaired in all three layers: 26 of 2438 watersheds, 3 of 57 subbasins, 77 of 739 counties
 
 Not run on Argon yet:
 
-- the download of the satellite images (A2), the chip table (A3), the public chips (B3)
+- the satellite images of the other years (B1), the chip table (A3), the public chips (B3)
 - training and maps on the GPU, the pretrained weights, the released model (A4, B4, stages C and D)
 - the evaluation and the comparison (A5)
-- `bash argon/update.sh`, `bash argon/submit.sh`, `bash argon/report.sh`, the `JOB START` and `JOB END`
-  lines of the logs, and the new parts of the checks. They were tested on a laptop with made-up logs
-  and a made-up scheduler
+- a job that stops at a failing command (the line `STOPPED at line ...`), and a refusal of
+  `bash argon/update.sh` or `bash argon/submit.sh`. They were tested on a laptop with a made-up scheduler
 - section 10 (IDAS)
 
 The points that can still need a change:
 
 - whether the scheduler names the GPU of a job (the word after `GPU` in the first line of a GPU log)
 - the number of slots and the memory of the jobs (`#$ -pe smp` in the job files)
-- the time of each step: nothing has been measured yet. The pilot gives the first numbers
+- the time of each step: measured so far are the tests (9 min), A1 (16 min) and one year of satellite
+  images (57 min). The pilot gives the numbers of the training
 
 The current state of every step is kept in [docs/results_log.md](../docs/results_log.md).
