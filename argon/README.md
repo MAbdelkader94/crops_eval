@@ -737,12 +737,17 @@ Measured on Argon between 4 and 6 December 2026:
 - the images of the 7 other years (B1) failed the same day at the Earthdata login, 9 hours after the
   same login had worked. The reason was not written. The login is now tried again when the server gives
   no answer, and its error says the reason. The checks have a new row that asks the server
+- on 2026-12-15, with these corrections: the tests pass (123 passed, 1 skipped, 12 min), the chip table
+  is made for 2023 (5192 chips of the domain, 4898 usable), and the satellite images of all 8 years are
+  on disk. The login worked in all tasks. One year took 60 min with four years at the same time
+- the first evaluation (A5) ran the same day in 1 min. Released model, 2023, whole domain: F1 of corn
+  87.3, F1 of soybean 85.8, overall accuracy 72.4, mean IoU of the 13 classes 31.4
 
 Not run on Argon yet:
 
-- the satellite images of the other years (B1), a complete chip table (A3), the public chips (B3)
+- the chip table with all years (B2), the public chips (B3)
 - training on the GPU and the pretrained weights of the foundation models (B4, stages C and D)
-- the evaluation and the comparison (A5)
+- the comparison of two products, and steps 05 to 09 of the evaluation
 - a refusal of `bash argon/update.sh` or `bash argon/submit.sh`. They were tested on a laptop with a
   made-up scheduler
 - section 10 (IDAS)
@@ -751,7 +756,8 @@ The points that can still need a change:
 
 - whether the scheduler names the GPU of a job (the word after `GPU` in the first line of a GPU log)
 - the number of slots and the memory of the jobs (`#$ -pe smp` in the job files)
-- the time of each step: measured so far are the tests (9 min), A1 (16 min) and one year of satellite
-  images (57 min). The pilot gives the numbers of the training
+- the time of each step: measured so far are the tests (9 to 12 min), A1 (16 min), one year of satellite
+  images (57 to 60 min), one map of the released model (11 min) and its evaluation (1 min). The pilot
+  gives the numbers of the training
 
 The current state of every step is kept in [docs/results_log.md](../docs/results_log.md).

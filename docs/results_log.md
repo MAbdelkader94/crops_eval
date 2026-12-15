@@ -25,17 +25,17 @@ Updated in place. One line per step of [argon/README.md](../argon/README.md).
 |---|---|---|---|---|
 | Setup | 2.3 environment on Argon | done | 2026-12-04 | 1 |
 | Setup | 3.3 `check_cpu`, `check_gpu` | passed with the new parts (jobs 6924556, 6924558) | 2026-12-13 | 8 |
-| Setup | 4 tests | 115 passed, 1 skipped as intended (job 6929005, code f53b05e) | 2026-12-14 | 9 |
+| Setup | 4 tests | 123 passed, 1 skipped as intended (job 6944121, code ce0cf44, 12 min) | 2026-12-15 | 11 |
 | A | A1 `prepare` | done (job 6929006, 16 min): benchmark of 8 years, grid, rasters of the watersheds, counties and public chips | 2026-12-14 | 9 |
 | A | A2 HLS of 2023 | done (job 6929010 task 2023, 57 min): `stack_2023.tif` 6.0 GB, `obs_2023.tif` 79 MB, 45 tiles in each of the three windows. Its share of valid pixels comes with the chip table | 2026-12-14 | 9, 10 |
-| A | A3 chip table | failed (job 6933984): the table took the numbers of all 7812 chips of the grid for the 5192 chips of the domain. Corrected, **to submit again** | 2026-12-14 | 10 |
+| A | A3 chip table | done for 2023 (job 6944123, 1 min): 5192 chips of the domain, 4898 usable, mean share of valid pixels 0.983, of clear pixels 0.829 | 2026-12-15 | 11 |
 | A | A4 released model on 2023 | done (job 6933987, 11 min on a GPU): map of 2023, 257 436 514 pixels, corn 35%, soybeans 27% | 2026-12-14 | 10 |
-| A | A5 evaluation of 2023 | **to submit** | | |
-| B | B1 HLS of all years | failed (job 6933990): the 7 years stopped at the Earthdata login in less than a minute, nothing was downloaded. The login now tries again and says the real reason. **To submit again** | 2026-12-14 | 10 |
-| B | B2 chip table of all years | not started | | |
-| B | B3 public chips | not started | | |
-| B | B4 pilot | not started | | |
-| C | main experiment (`t0`, `t1`, `t2`) | not started | | |
+| A | A5 evaluation of 2023 | done (job 6944130, 1 min): released model on 2023, whole domain: F1 of corn 87.3, F1 of soybean 85.8, overall accuracy 72.4, mean IoU of 13 classes 31.4, RMSE of the row crop share of the units 5.69. The table by class is asked with the next report | 2026-12-15 | 11 |
+| B | B1 HLS of all years | done (job 6944127): the stacks of 8 of 8 years are on disk. The login worked in all tasks. 2025 took 60 min with four years at the same time | 2026-12-15 | 11 |
+| B | B2 chip table of all years | **to submit** | | |
+| B | B3 public chips | **to submit** | | |
+| B | B4 pilot | **to submit**, after B2 has ended well | | |
+| C | main experiment (`t0`, `t1`, `t2`) | `t0` (the released model on the 7 other years): **to submit**. `t1`, `t2`: not started | | |
 | D | extra experiments | not started | | |
 | Workflow | `update.sh`, `submit.sh`, `report.sh`, `JOB START` and `JOB END` lines | all work on Argon. `update.sh` took a new code for the first time (2a5efb9 to f53b05e). The first job of each stage gets past the lock | 2026-12-14 | 9 |
 | Training code | review before the first training: output resolution, border labels, checkpoints, GPU numbers | changed and tested on a laptop only. First use on a GPU is the pilot (B4) | 2026-12-12 | 6 |
@@ -59,8 +59,8 @@ Not settled yet, with the step that will settle it:
 |---|---|
 | batch size and number of reading processes of each model on an A10 (23 GB) | the pilot, step B4 (chips per second, data wait, GPU memory) |
 | time of a real run, and of all tiers | the pilot, step B4 |
-| why the Earthdata login failed for 7 jobs on 2026-12-14 | the logs of the next HLS jobs: the login now writes the reason (entry 10) |
-| time of the HLS years when four are built at the same time | step B1 |
+| why the Earthdata login failed for 7 jobs on 2026-12-14 | not known, and it may stay so: the 8 tasks of 2026-12-15 logged in (entry 11). The lines `Earthdata login` of their logs, asked with the next report, say whether a second try was needed |
+| time of the HLS years when four are built at the same time | 60 min for 2025 (entry 11). The `JOB END` lines of the other years are asked with the next report |
 | whether IDAS is used as a second window | the six checks of `idas/README.md` |
 | the measure that selects the best epoch: mean IoU of 13 classes (now) or F1 of corn and soybean | the operator, before tier `t1` (section 10 of [experiment_design.md](experiment_design.md), point 2) |
 | the output resolution of the foundation models: pixel by pixel (now) or as TerraTorch builds them | the operator, before tier `t1` (point 5). The pilot shows the cost in speed and memory |
@@ -501,7 +501,7 @@ cat ../report.txt
   cards (A10 with 23 GB on 2026-12-13, A40 with 46 GB on 2026-12-14). The batch sizes are set for the
   smaller one
 
-### Next step on Argon (for entry 10)
+### Next step on Argon (for entry 10). Done on 2026-12-15, see entry 11
 
 Only after the assistant says that the corrections are on GitHub. In the folder
 `/Dedicated/lss-nasa-nfews/crops_paper1/crops_eval`, in this order.
@@ -539,4 +539,90 @@ bash argon/report.sh
 
 ```bash
 cat ../report.txt
+```
+
+### 11. 2026-12-15, fifth report: the tests, the chip table, the images of all years and the first evaluation finish well
+
+- Date: report of 2026-12-15 14:38 CST. Update at 11:45, jobs submitted at 11:46
+- Stage and step: setup 4, A3, A5, B1
+- Code: ce0cf44 for all jobs (`UPDATED f53b05e -> ce0cf44`)
+- Job: `tests` 6944121, `chips` 6944123, `hls` 6944127 tasks 2018 to 2025, `evaluate` 6944130
+- What was run: the commands of the next step of entry 10
+- Outcome: finished, all four with exit code 0.
+  - `tests`: 123 passed, 1 skipped, 622 s (12 min with the start). The 8 new tests pass on Argon
+  - A3 `chips`: `CHIPS DONE` after 1 min. The table was made while only 2023 had images: 5192 chips of
+    the domain, 4898 usable in 2023, mean share of valid pixels 0.983, of clear pixels 0.829. Usable chips
+    by spatial block: A 1263, B 1233, C 1187, D 1215. The other years show 0 usable chips, as expected at
+    that time. The correction of entry 10 works on the real grid
+  - B1 `hls`: all 8 tasks ended with exit code 0, the stacks of 8 of 8 years are on disk. The Earthdata
+    login worked in every task. The report shows the log of 2025 only: started 12:48, 135 of 135 tile
+    windows, `HLS 2025 DONE` after 60 min, with four years at the same time (57 min for 2023 alone). The
+    task of 2023 found its stack and ended at once
+  - A5 `evaluate`: `released-released_v1: 03 ok, 04 ok`, `EVALUATE DONE` after 1 min. Released model, map
+    of 2023, whole domain, against the benchmark: F1 of corn 87.31, F1 of soybean 85.81, overall accuracy
+    72.43, mean IoU of the 13 classes 31.42, RMSE of the row crop share of the units 5.69. The line `no
+    comparison could be made` is expected: a comparison needs two products
+  - reading of these numbers: corn and soybean are mapped well, the low mean IoU says that some of the
+    other 11 classes are mapped badly or hardly occur. Which ones is in the table by class, asked with
+    the next report. Not compared with the six-basin results of the paper yet: those numbers are with
+    the operator
+- Evidence: `report.txt` of 2026-12-15 14:38:05
+- Decision and next step: stage A is complete. Next: B2 and B3, the released model on the 7 other years
+  (first command of stage C, it needs the images only), and B4 once B2 has ended well
+- Open questions for the operator: do the numbers of 2023 (F1 of corn 87.3, of soybean 85.8) agree with
+  the six-basin results? Not blocking for the next step
+
+### Next step on Argon (for entry 11)
+
+No update is needed: the code on Argon (ce0cf44) is the right one. In the folder
+`/Dedicated/lss-nasa-nfews/crops_paper1/crops_eval`.
+
+First, submit three jobs. Each answer must start with `SUBMITTED`.
+
+```bash
+bash argon/submit.sh argon/jobs/chips.job
+```
+
+```bash
+bash argon/submit.sh argon/jobs/public_chips.job
+```
+
+```bash
+bash argon/submit.sh -N t0 argon/jobs/gpu.job --tier t0
+```
+
+Second, about ten minutes later, look at the end of the newest chip table log.
+
+```bash
+tail -n 2 $(ls -t logs/chips.o* | head -n 1)
+```
+
+Only when it shows `CHIPS DONE` and `exit code 0`, submit the pilot. When the log has no `JOB END`
+line yet, wait and look again. With another exit code, do not submit the pilot, and send the report.
+
+```bash
+bash argon/submit.sh -N pilot argon/jobs/gpu.job --tier pilot
+```
+
+Third, the next day, or when no job of the folder is left, make the report and send all of it, with
+the answers of the three commands after it.
+
+```bash
+bash argon/report.sh
+```
+
+```bash
+cat ../report.txt
+```
+
+```bash
+grep -h "Earthdata login\|JOB END" logs/hls.o6944127.*
+```
+
+```bash
+ls -lh ../work/hls
+```
+
+```bash
+cat ../work/products/released-released_v1/tables/table3_domain_by_year.csv
 ```
