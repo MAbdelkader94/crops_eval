@@ -81,7 +81,12 @@ def static_table(cfg, size=CHIP):
 
 
 def year_table(cfg, year, grid, size=CHIP):
-    """Part of the index of one year: labels and, when the HLS layers exist, validity, clearness and dates."""
+    """Part of the index of one year: labels and, when the HLS layers exist, validity, clearness and dates.
+
+    grid is the table of the chips to keep (chip, ...). The rasters are read for every chip of the
+    evaluation grid, row by row, and the chip number is the position in that order. So the numbers of the
+    chips of the table are taken by their chip number: the table can hold fewer chips than the grid.
+    """
     t, w, h, crs = load_grid(cfg)
     n_cols = (w - size) // size + 1
     ref_p, obs_p = cfg.path("ref", f"cdl13_{year}.tif"), cfg.path("hls", f"obs_{year}.tif")
@@ -113,15 +118,16 @@ def year_table(cfg, year, grid, size=CHIP):
                 doys.append(np.nanmedian(d, axis=2).T)
     R.close()
     out = grid[["chip"]].copy()
+    keep = out["chip"].to_numpy()
     out["year"] = year
-    c = np.concatenate(counts)
+    c = np.concatenate(counts)[keep]
     for k in range(N_CLASSES):
         out[f"n{k + 1}"] = c[:, k].astype(np.int32)
     if O is not None:
         O.close()
-        out["valid"] = np.concatenate(valid).astype(np.float32)
-        out["clear"] = np.concatenate(clear).astype(np.float32)
-        d = np.concatenate(doys)
+        out["valid"] = np.concatenate(valid)[keep].astype(np.float32)
+        out["clear"] = np.concatenate(clear)[keep].astype(np.float32)
+        d = np.concatenate(doys)[keep]
         for k in range(3):
             out[f"doy{k + 1}"] = d[:, k].astype(np.float32)
     else:

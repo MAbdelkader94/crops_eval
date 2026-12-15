@@ -175,7 +175,8 @@ chmod 600 ~/.netrc
 ```
 
 The checks and the report only say `found, private` or `NOT FOUND` for this file. They never show
-what is in it.
+what is in it. The checks also ask the server once and say `accepted` or `NOT ACCEPTED` with the
+reason, without the user name and the password.
 
 **3.2 Check which queues you can use:**
 
@@ -235,7 +236,7 @@ bash argon/report.sh
 
 The job must have the state `ended, exit code 0`. The line before the end line of the log says how
 many tests passed, with no `failed` and no `error` (63 passed when the job was last run, in December
-2026. Tests were added since: 116 pass on the laptop). If a test fails, send the report and do not go on.
+2026. Tests were added since: 124 pass on the laptop). If a test fails, send the report and do not go on.
 
 Run the tests again after every update that says `Python files changed`.
 
@@ -727,13 +728,23 @@ Measured on Argon between 4 and 6 December 2026:
   satellite images of 2023, 57 min for 135 tile windows). The outlines that cross themselves were
   repaired in all three layers: 26 of 2438 watersheds, 3 of 57 subbasins, 77 of 739 counties
 
+- on 2026-12-14 the released model made its first map (step A4): 2023 in 11 minutes on a GPU, on a node
+  with NVIDIA A40 cards of 46 GB. So `all.q` gives different cards, A10 or A40
+- one year of satellite images takes 6.0 GB on disk
+- the chip table (A3) failed the same day: the grid is larger than the domain, and the table mixed the
+  chips of the grid with the chips of the domain. Corrected. The line `STOPPED at line ...` was seen in
+  its log, as intended
+- the images of the 7 other years (B1) failed the same day at the Earthdata login, 9 hours after the
+  same login had worked. The reason was not written. The login is now tried again when the server gives
+  no answer, and its error says the reason. The checks have a new row that asks the server
+
 Not run on Argon yet:
 
-- the satellite images of the other years (B1), the chip table (A3), the public chips (B3)
-- training and maps on the GPU, the pretrained weights, the released model (A4, B4, stages C and D)
+- the satellite images of the other years (B1), a complete chip table (A3), the public chips (B3)
+- training on the GPU and the pretrained weights of the foundation models (B4, stages C and D)
 - the evaluation and the comparison (A5)
-- a job that stops at a failing command (the line `STOPPED at line ...`), and a refusal of
-  `bash argon/update.sh` or `bash argon/submit.sh`. They were tested on a laptop with a made-up scheduler
+- a refusal of `bash argon/update.sh` or `bash argon/submit.sh`. They were tested on a laptop with a
+  made-up scheduler
 - section 10 (IDAS)
 
 The points that can still need a change:

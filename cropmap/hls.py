@@ -307,21 +307,67 @@ def finalize(cfg, year, scratch, grid, block=2048):
     pd.DataFrame(scratch.progress["scenes"]).to_csv(cfg.path("hls", f"scenes_{year}.csv"), index=False)
 
 
-def earthdata_login():
+def _login_reason(err):
+    """One line about a failed login, without the user name and the password."""
+    import earthaccess
+    parts = err.args[0] if (err.args and isinstance(err.args[0], (tuple, list))) else err.args
+    text = " ".join(" ".join(str(x) for x in parts).split()) or "no message"
+    auth = getattr(earthaccess, "_auth", None)
+    hide = [getattr(auth, "username", None), getattr(auth, "password", None)]
+    hide += [os.environ.get(k) for k in ("EARTHDATA_USERNAME", "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN")]
+    for word in hide:
+        if word:
+            text = text.replace(str(word), "***")
+    return f"{type(err).__name__}: {text[:300]}"
+
+
+def earthdata_login(tries=4, wait=20):
     """Log in to NASA Earthdata with the file ~/.netrc (or the variables EARTHDATA_USERNAME and EARTHDATA_PASSWORD).
 
     The default of the library would ask for the user name at the keyboard when it finds neither. Inside a
-    batch job there is no keyboard, so the reason is said in one sentence instead.
+    batch job there is no keyboard, so the reason is said in one sentence instead. A login fails for one of
+    three reasons, and the sentence says which:
+      not set up     no file, no line for urs.earthdata.nasa.gov, no variables. Said at once
+      no answer      the server was not reached or was too slow (the library waits 10 s), or it answered
+                     with an error of its own. Tried again, tries times, with a longer wait each time
+      refused        the server does not accept the user name or the password. Not tried again: repeated
+                     wrong logins can lock the account
     """
+    import random
+
     import earthaccess
-    for strategy in ("netrc", "environment"):
-        try:
-            if earthaccess.login(strategy=strategy).authenticated:
-                return
-        except Exception:  # noqa: BLE001  this way of logging in is not set up, try the next
-            pass
-    raise RuntimeError("no Earthdata login. The file ~/.netrc is missing, has no line for urs.earthdata.nasa.gov, "
-                       "or its user name or password is not accepted. See argon/README.md, section 3.1.")
+    from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
+    places = {"netrc": "the file ~/.netrc", "environment": "the variables EARTHDATA_USERNAME and EARTHDATA_PASSWORD"}
+    for k in range(tries):
+        why, again = {}, False
+        for strategy in places:
+            try:
+                if earthaccess.login(strategy=strategy).authenticated:
+                    if k:
+                        print(f"   Earthdata login: accepted at try {k + 1}", flush=True)
+                    return
+                why[strategy] = "the library gave no login and no reason"
+            except LoginStrategyUnavailable as err:
+                why[strategy] = "not set" if strategy == "environment" else f"not set up ({_login_reason(err)})"
+            except LoginAttemptFailure as err:
+                reason = _login_reason(err)
+                if any(word in reason.lower() for word in ("credential", "password", "locked")):
+                    why[strategy] = f"the server refused the user name or the password ({reason})"
+                    break                                 # the other way of logging in is not tried either
+                why[strategy], again = f"no answer from the Earthdata server, it sent an error ({reason})", True
+            except Exception as err:  # noqa: BLE001  time out, no connection, no name service
+                why[strategy], again = f"no answer from the Earthdata server ({_login_reason(err)})", True
+        if not again or k + 1 == tries:
+            break
+        pause = wait * (k + 1) + random.uniform(0, wait)  # jobs that start together do not come back together
+        print(f"   Earthdata login: try {k + 1} of {tries} failed, next try in {pause:.0f} s. "
+              + " | ".join(f"{places[s]}: {w}" for s, w in why.items()), flush=True)
+        time.sleep(pause)
+    n = f"after {k + 1} tries" if again else "(not tried again)"
+    advice = ("The server did not answer: submit the job again later." if again
+              else "See argon/README.md, section 3.1.")
+    raise RuntimeError(f"no Earthdata login {n}. " + ". ".join(f"With {places[s]}: {w}" for s, w in why.items())
+                       + f". {advice}")
 
 
 def build_year(cfg, year, max_hours=0, tiles=None):

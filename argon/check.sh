@@ -78,6 +78,14 @@ if [ -f "$HOME/.netrc" ] && grep -q urs.earthdata.nasa.gov "$HOME/.netrc"; then
     perm="$(stat -c %a "$HOME/.netrc")"
     if [ "$perm" = 600 ]; then
         row "~/.netrc" "found, private"
+        # the file can be there and the login can still fail: ask the server once, as step 10 does
+        if answer="$(python -c "from cropmap import hls; hls.earthdata_login(tries=2)" 2>&1)"; then
+            row "login at urs.earthdata.nasa.gov" "accepted"
+        else
+            row "login at urs.earthdata.nasa.gov" "NOT ACCEPTED"
+            printf '%s\n' "$answer" | tail -n 1
+            fail=1
+        fi
     else
         row "~/.netrc" "found, but readable by others: run  chmod 600 ~/.netrc"
         fail=1

@@ -27,11 +27,11 @@ Updated in place. One line per step of [argon/README.md](../argon/README.md).
 | Setup | 3.3 `check_cpu`, `check_gpu` | passed with the new parts (jobs 6924556, 6924558) | 2026-12-13 | 8 |
 | Setup | 4 tests | 115 passed, 1 skipped as intended (job 6929005, code f53b05e) | 2026-12-14 | 9 |
 | A | A1 `prepare` | done (job 6929006, 16 min): benchmark of 8 years, grid, rasters of the watersheds, counties and public chips | 2026-12-14 | 9 |
-| A | A2 HLS of 2023 | done (job 6929010 task 2023, 57 min): `stack_2023.tif` and `obs_2023.tif` are on disk. Its size and its share of valid pixels are not recorded yet | 2026-12-14 | 9 |
-| A | A3 chip table | **to submit**, together with A4 and B1 (entry 9) | | |
-| A | A4 released model on 2023 | **to submit**, first job on a GPU | | |
-| A | A5 evaluation of 2023 | not started | | |
-| B | B1 HLS of all years | **to submit**: 7 years are left | | |
+| A | A2 HLS of 2023 | done (job 6929010 task 2023, 57 min): `stack_2023.tif` 6.0 GB, `obs_2023.tif` 79 MB, 45 tiles in each of the three windows. Its share of valid pixels comes with the chip table | 2026-12-14 | 9, 10 |
+| A | A3 chip table | failed (job 6933984): the table took the numbers of all 7812 chips of the grid for the 5192 chips of the domain. Corrected, **to submit again** | 2026-12-14 | 10 |
+| A | A4 released model on 2023 | done (job 6933987, 11 min on a GPU): map of 2023, 257 436 514 pixels, corn 35%, soybeans 27% | 2026-12-14 | 10 |
+| A | A5 evaluation of 2023 | **to submit** | | |
+| B | B1 HLS of all years | failed (job 6933990): the 7 years stopped at the Earthdata login in less than a minute, nothing was downloaded. The login now tries again and says the real reason. **To submit again** | 2026-12-14 | 10 |
 | B | B2 chip table of all years | not started | | |
 | B | B3 public chips | not started | | |
 | B | B4 pilot | not started | | |
@@ -51,6 +51,7 @@ Things that were settled once. Each line names the entry that holds the evidence
 | D2 | 2026-12-04 | The tests never use the real work folder: they remove `HLSEVAL_WORK` | 3 |
 | D3 | 2026-12-12 | Nothing is edited on Argon. The code is changed on the laptop and arrives with `bash argon/update.sh`. Jobs are submitted with `bash argon/submit.sh`. After every step one report is sent | 5 |
 | D4 | 2026-12-14 | Steps that do not need each other can be submitted together and sent in one report. Each has its own lock and its own log. A step that needs the result of another one waits for the report | 9 |
+| D5 | 2026-12-15 | One HLS year takes 6.0 GB on disk (stack) and 79 MB (observation layer), and 57 minutes alone. Eight years need about 50 GB | 10 |
 
 Not settled yet, with the step that will settle it:
 
@@ -58,7 +59,7 @@ Not settled yet, with the step that will settle it:
 |---|---|
 | batch size and number of reading processes of each model on an A10 (23 GB) | the pilot, step B4 (chips per second, data wait, GPU memory) |
 | time of a real run, and of all tiers | the pilot, step B4 |
-| size of one HLS year on disk | the list of the folder `work/hls` in the next report (entry 9). The time is known: 57 minutes for 2023, one year alone |
+| why the Earthdata login failed for 7 jobs on 2026-12-14 | the logs of the next HLS jobs: the login now writes the reason (entry 10) |
 | time of the HLS years when four are built at the same time | step B1 |
 | whether IDAS is used as a second window | the six checks of `idas/README.md` |
 | the measure that selects the best epoch: mean IoU of 13 classes (now) or F1 of corn and soybean | the operator, before tier `t1` (section 10 of [experiment_design.md](experiment_design.md), point 2) |
@@ -415,7 +416,7 @@ cat ../report.txt
   and of clear pixels of 2023, which is the check of the stack
 - Open questions for the operator: none
 
-### Next step on Argon (for entry 9)
+### Next step on Argon (for entry 9). Done on 2026-12-14 and 2026-12-15, see entry 10
 
 No update is needed: the code on Argon (f53b05e) is the right one. In the folder
 `/Dedicated/lss-nasa-nfews/crops_paper1/crops_eval`.
@@ -445,6 +446,92 @@ ls -lh ../work/hls
 ```bash
 grep -v "tile .* done" logs/hls.o6929010.2023
 ```
+
+```bash
+bash argon/report.sh
+```
+
+```bash
+cat ../report.txt
+```
+
+### 10. 2026-12-15, fourth report: the first map is made, the chip table and the 7 HLS years fail
+
+- Date: report of 2026-12-15 09:05 CST. Jobs submitted 2026-12-14, 14:57 to 14:58
+- Stage and step: A3, A4, B1
+- Code: f53b05e for all jobs
+- Job: `chips` 6933984, `t0` 6933987, `hls` 6933990 tasks 2018 to 2025
+- What was run: the commands of the next step of entry 9
+- Outcome: partial.
+  - A4 `t0`: finished, exit code 0. Waited 1 h 40 min for a GPU, then ran 11 min. The node had two NVIDIA
+    A40 with 46 GB, the job was given GPU 0. The weights of the released model were downloaded from
+    Hugging Face. Map of 2023: 257 436 514 pixels in 10.5 min, 38 windows per second, corn 35% and
+    soybeans 27% of the mapped pixels. `1 of 1 runs finished`. The map has more pixels than the domain
+    (245 515 220): it is made wherever the images are valid, the evaluation uses the domain
+  - A3 `chips`: failed after 0 min, `ValueError: Length of values (7812) does not match length of index
+    (5192)`. The log has the new line `STOPPED at line 18`, its first use on Argon
+  - cause, reproduced on the laptop (12 against 8 on a small grid): the grid is the rectangle around the
+    domain. It has 7812 chips, 5192 of them touch the domain and are kept. The numbers of a year are counted
+    for all 7812 and were put next to the 5192 without choosing them. The small test grid lies fully
+    inside its domain, so the tests did not see this
+  - correction: the numbers are taken by their chip number (`cropmap/chips.py`, `year_table`). New test
+    file `tests/test_chips.py` with a grid that is larger than its domain
+  - B1 `hls`: the task of 2023 ended well at once (its stack exists). The 7 other tasks failed after 22 to
+    49 seconds with `RuntimeError: no Earthdata login`. Nothing was downloaded
+  - cause: not known. The code threw the real reason away and wrote one sentence for three different
+    cases. What the logs show: the library writes a line of its own when the server refuses a login
+    (checked on the laptop with version 1.0.0; the version on Argon is not recorded), and the 7 logs have
+    no such line. The file `~/.netrc` is found, and the same login worked 9 hours before for 2023. So most
+    likely the server was not reached or did not answer within the 10 seconds the library waits. Not shown
+  - correction: the login is tried up to 4 times with a longer wait each time when the server gives no
+    answer. It is not tried again when the server refuses the user name or the password. The error says
+    which of the three cases it was, without the user name and the password. `argon/check.sh` has a new
+    row `login at urs.earthdata.nasa.gov`. New test file `tests/test_earthdata_login.py`
+  - HLS of 2023, from the two extra commands: `stack_2023.tif` 6.0 GB, `obs_2023.tif` 79 MB. Window 1
+    (05-01 to 05-31): 571 scenes for 45 tiles, 1 tile above 30% cloud. Window 2 (07-01 to 07-31): 629
+    scenes, 45 tiles, 1 tile above 30% cloud. Window 3 (08-25 to 09-25): 630 scenes, 45 tiles, none above
+    30% cloud. No scene was skipped
+  - the report lists the run of the released model under "started and not complete" with maps `1/8`. This
+    is as asked: only 2023 was mapped, the other years have no images yet
+- Evidence: `report.txt` of 2026-12-15 09:05:41, and the answers of `ls -lh ../work/hls` and of
+  `grep -v "tile .* done" logs/hls.o6929010.2023` sent with it. 124 tests pass on the laptop
+- Decision and next step: D5. After the corrections are on GitHub: update, the tests, A3 again, B1
+  again, and A5 (the map of A4 is there)
+- Open questions for the operator: none. One thing to know: a GPU job on `all.q` can get different
+  cards (A10 with 23 GB on 2026-12-13, A40 with 46 GB on 2026-12-14). The batch sizes are set for the
+  smaller one
+
+### Next step on Argon (for entry 10)
+
+Only after the assistant says that the corrections are on GitHub. In the folder
+`/Dedicated/lss-nasa-nfews/crops_paper1/crops_eval`, in this order.
+
+First, get the corrections. The answer must start with `UPDATED f53b05e ->`. If it says
+`ALREADY UP TO DATE`, stop: the corrections are not on GitHub yet.
+
+```bash
+bash argon/update.sh
+```
+
+Second, submit four jobs. Each answer must start with `SUBMITTED`.
+
+```bash
+bash argon/submit.sh argon/jobs/tests.job
+```
+
+```bash
+bash argon/submit.sh argon/jobs/chips.job
+```
+
+```bash
+bash argon/submit.sh argon/jobs/hls.job
+```
+
+```bash
+bash argon/submit.sh argon/jobs/evaluate.job --steps 03,04
+```
+
+Third, some hours later or the next day, make the report and send all of it.
 
 ```bash
 bash argon/report.sh

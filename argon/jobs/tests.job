@@ -3,7 +3,7 @@
 #
 #     bash argon/submit.sh argon/jobs/tests.job
 #
-# Result: logs/tests.o<job number>, a line like "116 passed" (one test is skipped on Argon) before the end line.
+# Result: logs/tests.o<job number>, a line like "124 passed" (one test is skipped on Argon) before the end line.
 #$ -S /bin/bash
 #$ -cwd
 #$ -j y
