@@ -24,11 +24,13 @@ defaults:
   warmup_epochs: 2
   amp: true                   # mixed precision on the GPU
   class_weights: auto         # auto = median frequency balancing from the training labels, none, or a list of 13 values
-  select_metric: miou         # metric on the validation chips that selects the checkpoint: miou or f1_cornsoy
+  select_metric: f1_cornsoy   # metric on the validation chips that selects the checkpoint: f1_cornsoy (mean of the
+                              # F1 scores of corn and soybean) or miou (mean IoU of the 13 classes)
   train_chips_per_year: 1500  # Iowa regime: chips sampled per training year (before budget)
   val_fraction: 0.10          # Iowa regime: share of the HUC10 units of the training region kept for validation
   jitter: 112                 # Iowa regime: random shift of the training window in pixels (0 = fixed chips)
-  workers: 8
+  workers: 11                 # processes that read chips. A GPU job has 12 cores: 11 read, 1 drives the GPU. In the
+                              # pilot, with 8, the U-Net waited for chips 82% of the time and TerraMind 40%
   checkpoint_minutes: 15      # the state needed to continue an interrupted run is written this often (several GB for
                               # the large encoders, so not in every epoch). At most this much training is repeated
   full_resolution: true       # networks of TerraTorch: bring the decoder output from 56 to 224 pixels with two learned
@@ -122,6 +124,16 @@ tiers:
     folds: [2023]
     overrides: {epochs: 2, train_chips_per_year: 150, patience: 2, min_steps: 0}
     tag: pilot
+  lr:
+    about: check of the learning rate, done before t1. The same three values for every network, on one fold. The
+      choice is made on the validation chips. No map is made, so the test year plays no role
+    optional: true
+    regime: loyo
+    models: [unet, prithvi_v1_100, prithvi_v2_300, terramind_base]
+    folds: [2023]
+    grid: {lr: [1.0e-4, 3.0e-4, 1.0e-3]}      # of the decoder. A pretrained encoder gets a tenth of it
+    tag: lr
+    maps: false
   t0:
     about: the released model applied as it is. Research question 1 and 2 of the manuscript
     regime: released

@@ -236,7 +236,7 @@ bash argon/report.sh
 
 The job must have the state `ended, exit code 0`. The line before the end line of the log says how
 many tests passed, with no `failed` and no `error` (63 passed when the job was last run, in December
-2026. Tests were added since: 124 pass on the laptop). If a test fails, send the report and do not go on.
+2026. Tests were added since: 130 pass on the laptop). If a test fails, send the report and do not go on.
 
 Run the tests again after every update that says `Python files changed`.
 
@@ -336,12 +336,33 @@ The line before the end line of the log `logs/pilot.o<number>` must say `N of N 
 the same number twice. Send the report: the batch sizes and the time needed by the real runs are
 settled from the pilot (section 6.3), and written into [docs/results_log.md](../docs/results_log.md).
 
+B5. The check of the learning rate: three values for each of the four networks, on the fold of 2023. These are
+full trainings without maps. One job per network, all submitted at once, at most 6 to 16 hours each:
+
+```bash
+bash argon/submit.sh -N lr_unet argon/jobs/gpu.job --tier lr --only unet
+```
+
+```bash
+bash argon/submit.sh -N lr_p100 argon/jobs/gpu.job --tier lr --only prithvi_v1_100
+```
+
+```bash
+bash argon/submit.sh -N lr_p300 argon/jobs/gpu.job --tier lr --only prithvi_v2_300
+```
+
+```bash
+bash argon/submit.sh -N lr_tmind argon/jobs/gpu.job --tier lr --only terramind_base
+```
+
+Send the report when all four have ended. Section 5 of the report lists the value of each run. The learning
+rate of each network is then written into `experiments.yaml` on the laptop, before stage C.
+
 ### Stage C. The main experiment
 
-Before this stage, three choices of the experiment are settled with the assistant, because they change
-every run: the measure that selects the best epoch, the output resolution of the foundation models,
-and the learning rates (section 10 of [docs/experiment_design.md](../docs/experiment_design.md),
-points 2, 5 and 7). The pilot of step B4 is part of the answer.
+Do not start this stage before the learning rates of step B5 are settled, because they change every run. The
+measure that selects the best epoch and the output resolution of the foundation models were settled after the
+pilot (decisions D7 and D8 in [docs/results_log.md](../docs/results_log.md)).
 
 Five models are trained in the same way, first on the public chips of 2022 (tier `t1`), then on Iowa
 with one year and one group of watersheds left out each time (tier `t2`). One job per model, all
@@ -494,7 +515,7 @@ Logs of jobs that were submitted before these lines existed do not have them. Th
 During training, every epoch writes one line:
 
 ```
-loyo-unet-y2023-d123-b100-full-s0: epoch 3/40 loss 0.6123 val miou 0.4312 * | 85.2 chips/s, data wait 12%, GPU 9.8 of 22.5 GB, 3.1 min
+loyo-unet-y2023-d123-b100-full-s0: epoch 3/40 loss 0.6123 val f1_cornsoy 0.8312 * | 85.2 chips/s, data wait 12%, GPU 9.8 of 22.5 GB, 3.1 min
 ```
 
 `*` marks an epoch that is the best so far. The three numbers after the bar say how well the GPU is
@@ -506,8 +527,8 @@ used. Section 6 of the report collects them.
 | `data wait` | share of the training time in which the GPU waited for chips | high: the reading of the chips is the limit, not the GPU. The number of reading processes is then changed |
 | `GPU a of b GB` | most GPU memory the run held, of the memory of the card (23 GB on an A10) | far below the memory of the card: the batch size can be raised. Close to it: there is no room for a larger batch |
 
-There is no fixed limit for these numbers yet. The pilot (step B4) gives the first values for each
-model on this GPU, and the later runs are judged against the pilot. You do not change anything on
+The pilot of 2026-12-15 gave the first values for each model (entry 12 of the results log), and the later
+runs are judged against them. You do not change anything on
 Argon: you send the report, the assistant changes the batch size or the number of reading processes
 on the laptop, and the change arrives with `bash argon/update.sh`. What was settled is written under
 "Decisions" in [docs/results_log.md](../docs/results_log.md).
@@ -742,22 +763,25 @@ Measured on Argon between 4 and 6 December 2026:
   on disk. The login worked in all tasks. One year took 60 min with four years at the same time
 - the first evaluation (A5) ran the same day in 1 min. Released model, 2023, whole domain: F1 of corn
   87.3, F1 of soybean 85.8, overall accuracy 72.4, mean IoU of the 13 classes 31.4
+- later the same day: the chip table of all years (4 min), the public chips (4 min), the released model on the
+  7 other years (45 min on a GPU), the pilot of all five models on an A10, and the evaluation of these 6
+  products (15 min). The pilot was interrupted by the scheduler and continued by itself. The scheduler names
+  the GPU of a job
 
 Not run on Argon yet:
 
-- the chip table with all years (B2), the public chips (B3)
-- training on the GPU and the pretrained weights of the foundation models (B4, stages C and D)
-- the comparison of two products, and steps 05 to 09 of the evaluation
+- a training at full length (B5, stages C and D). The pilot had 2 epochs
+- training on the public chips (tier `t1`)
+- steps 05 to 09 of the evaluation
 - a refusal of `bash argon/update.sh` or `bash argon/submit.sh`. They were tested on a laptop with a
   made-up scheduler
 - section 10 (IDAS)
 
 The points that can still need a change:
 
-- whether the scheduler names the GPU of a job (the word after `GPU` in the first line of a GPU log)
 - the number of slots and the memory of the jobs (`#$ -pe smp` in the job files)
 - the time of each step: measured so far are the tests (9 to 12 min), A1 (16 min), one year of satellite
-  images (57 to 60 min), one map of the released model (11 min) and its evaluation (1 min). The pilot
-  gives the numbers of the training
+  images (57 to 62 min), one map of the released model (6 to 11 min), one map of another network (3 to 7 min)
+  and the evaluation of 13 maps (15 min). The time of a real training is an estimate so far: 2 to 5 hours
 
 The current state of every step is kept in [docs/results_log.md](../docs/results_log.md).

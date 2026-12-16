@@ -16,6 +16,8 @@ HP_KEYS = ("epochs", "patience", "batch_size", "accumulate", "lr", "encoder_lr_m
            "amp", "class_weights", "select_metric", "train_chips_per_year", "val_fraction", "jitter", "workers",
            "stride", "predict_batch", "min_steps", "checkpoint_minutes", "full_resolution")
 AXES = ("dates", "budget", "mode", "coords", "seed")
+# The grid of a tier can also hold a training setting (a key of HP_KEYS, for example lr). Its value is then part of
+# the name of the run. A tier with "maps: false" is trained only: its runs make no map and are not evaluated.
 
 
 def load_experiments(path=None):
@@ -27,7 +29,8 @@ def _code(run):
     d = "d" + "".join(str(int(i) + 1) for i in run["dates"])
     b = f"b{int(round(float(run['budget']) * 100)):03d}"
     tl = "-tl" if run.get("coords") else ""
-    return f"{d}-{b}-{run['mode']}{tl}-s{int(run['seed'])}"
+    settings = "".join(f"-{k}{v:g}" for k, v in (run.get("settings") or {}).items())
+    return f"{d}-{b}-{run['mode']}{tl}-s{int(run['seed'])}{settings}"
 
 
 def run_ids(run):
@@ -72,8 +75,11 @@ def expand(exp, years, tiers=None, include_optional=False):
                     hp = copy.deepcopy(exp["defaults"])
                     hp.update({k: v for k, v in mdef.items() if k in HP_KEYS})
                     hp.update(tier.get("overrides") or {})
+                    settings = {k: v for k, v in combo.items() if k in HP_KEYS}
+                    hp.update(settings)
                     run = dict(tier=tname, regime=tier["regime"], model=model, family=mdef["family"],
-                               fold=fold, forward=bool(tier.get("forward")), tag=tier.get("tag"))
+                               fold=fold, forward=bool(tier.get("forward")), tag=tier.get("tag"),
+                               settings=settings, maps=bool(tier.get("maps", True)))
                     for axis in AXES:
                         run[axis] = combo.get(axis, hp.get(axis))
                     run["dates"] = [int(d) for d in run["dates"]]
@@ -107,6 +113,8 @@ def products(runs, years):
                                                  budget=r["budget"], mode=r["mode"], coords=r["coords"],
                                                  seed=r["seed"], forward=r["forward"],
                                                  train_year=r["train_year"], runs={}, blocks={}))
+        if not r.get("maps", True):
+            continue
         if r["regime"] == "loyo":
             p["runs"][int(r["fold"])] = r["run_id"]
             p["blocks"][int(r["fold"])] = r["test_block"]

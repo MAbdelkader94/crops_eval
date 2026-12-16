@@ -125,7 +125,9 @@ if [ "$1" = scripts/22_run_queue.py ] && [ "$2" = --list ]; then
     echo "   t2        loyo-unet-y2019-d123-b100-full-s0  failed     3 0.200        0/1 RuntimeError: CUDA out of memory"
     echo "   t2        loyo-unet-y2020-d123-b100-full-s0    none                    0/1"
     echo "   t2        loyo-unet-y2021-d123-b100-full-s0    done    40 0.512  2.10  1/1"
-    echo "6 runs, 2 trained, 1 without training"
+    echo "   lr lr-loyo-unet-y2023-d123-b100-full-s0-lr0.0003    done    22 0.881  1.20  0/0"
+    echo "   lr  lr-loyo-unet-y2023-d123-b100-full-s0-lr0.001    none                    0/0"
+    echo "8 runs, 3 trained, 1 without training"
     exit 0
 fi
 echo "made-up python: unknown words $*"
@@ -181,6 +183,8 @@ def make_project(tmp, python=False, summary=True):
         + "released-released_v1: steps 03,04 done\n" + end("evaluate", 108, 0, minutes=12), t + 70)
     put(logs / "lgbm.o109", start("lgbm", 109, words="--tier t1 t2") + "lgbm run 1 of 9\n", t + 80)
     put(logs / "bigjob.o111", start("bigjob", 111) + "".join(f"line {k} of the big job\n" for k in range(1, 2501)), t + 90)
+    put(logs / "x_unet.o112", start("x_unet", 112) + "map 1 of 2\n" + start("x_unet", 112, restarted=1)
+        + end("x_unet", 112, 0, minutes=20), t + 25)
     put(logs / "updates.log", "UPDATED 1111111 -> 2222222   2026-12-10 10:00:00   on argon-login-1\n"
                               "UPDATED 2222222 -> abc1234   2026-12-11 10:00:00   on argon-login-2\n")
     put(logs / "submitted.tsv", "".join(f"2026-12-12 08:0{k}:00\t{job}\tabc1234\t{words}\n" for k, (job, words) in enumerate([
@@ -188,13 +192,15 @@ def make_project(tmp, python=False, summary=True):
         (103, "-N unet argon/jobs/gpu.job --tier t1 t2 --only unet"),
         (104, "-N p300 argon/jobs/gpu.job --tier t1 t2 --only prithvi_v2_300"),
         (105, "-N pilot argon/jobs/gpu.job --tier pilot"), (106, "argon/jobs/hls.job"), (107, "argon/jobs/chips.job"),
-        (108, "argon/jobs/evaluate.job --steps 03,04"), (109, "argon/jobs/lgbm.job --tier t1 t2")])))
+        (108, "argon/jobs/evaluate.job --steps 03,04"), (109, "argon/jobs/lgbm.job --tier t1 t2"),
+        (112, "-N x_unet argon/jobs/gpu.job --tier x_dates")])))
 
     # ---- work folder: only the names and the small state files matter
     work = proj / "work"
     for name in ("ref/cdl13_2018.tif", "ref/cdl13_2019.tif", "ref/grid.json", "hls/stack_2023.tif", "hls/obs_2023.tif",
                  "chips/chip_index.parquet", "public_chips/training_chips/chip_001_merged.tif",
-                 "public_chips/training_chips/chip_001.mask.tif", "products/released-released_v1/pred/map13_2023.tif",
+                 "public_chips/training_chips/chip_001.mask.tif", "public_chips/training_chips/._chip_001_merged.tif",
+                 "products/released-released_v1/pred/map13_2023.tif",
                  "products/released-released_v1/tables/confusion_huc12.parquet",
                  "products/half-written/pred/map13_2023.part.tif",
                  "products/only-confusion/pred/map13_2022.tif", "products/only-confusion/tables/confusion_huc12.parquet"):
@@ -213,7 +219,8 @@ def make_project(tmp, python=False, summary=True):
     put(runs / "run-f/status.json", '{\n "state": "stopped",\n "epoch": 12,\n "best": 0.4\n}\n')
     if summary:
         put(work / "comparisons/summary_products.csv", "product,label,region,year,n_years,F1_corn,F1_soybean,OA,mIoU,rmse_rowcrop\n"
-            + "".join(f"product-{k},{'long label ' * 60},all,{2018 + k % 8},1,0.9{k:02d},0.9,0.8,0.5,0.03\n" for k in range(40)))
+            + "".join(f'product-{k},"{"long label, " * 60}",{region},{year},1,9{k % 10}.123,90.0,80.0,50.0,3.000\n'
+                      for k in range(70) for region in ("all", "in") for year in (2023, "all", "unseen")))
         put(work / "comparisons/compare__released-released_v1.csv", "product_b,region,metric\n")
     return proj, repo, home
 
@@ -292,8 +299,8 @@ def test_state_of_every_submitted_job(on_argon):
     assert "job 106, tasks ended, exit code 1: 2019\n" in text
     assert "job 106, tasks running: 2020" in text
     assert "job 106, tasks waiting: 2021\n" in text
-    assert "in short: 2 ended well, 4 failed or gone, 2 running, 1 waiting" in text
-    assert "submitted jobs:   2 ended well, 4 failed or gone, 2 running, 1 waiting" in on_argon["r"].stdout
+    assert "in short: 3 ended well, 4 failed or gone, 2 running, 1 waiting" in text
+    assert "submitted jobs:   3 ended well, 4 failed or gone, 2 running, 1 waiting" in on_argon["r"].stdout
 
 
 def test_scheduler_section_lists_this_folder_only(on_argon):
@@ -321,7 +328,7 @@ def test_progress_on_disk(on_argon):
     assert "2 products, 2 maps, 2 products evaluated" in part           # the map that is being written does not count
     assert "half-written" not in part
     # the list of the runs, from the made-up Python
-    assert "table of the runs (python scripts/22_run_queue.py --list): 7 runs" in part
+    assert "table of the runs (python scripts/22_run_queue.py --list): 9 runs" in part
     assert "t2           4 runs:  1 done, 1 running, 1 failed, 1 none" in part
     rows = part.split("runs that were started and are not complete")[1]
     assert "released-released_v1" in rows and "y2018" in rows and "y2019" in rows and "CUDA out of memory" in rows
@@ -335,8 +342,26 @@ def test_gpu_lines_and_results(on_argon):
     assert "logs/unet.o103   (restarted and running)" in part and "logs/pilot.o105   (gone without JOB END)" in part
     assert part.count("data wait 12%") == 4 and "epoch 7/40" in part and "epoch 4/40" not in part
     part = text.split("== 7. Results")[1].split("== 8.")[0]
-    assert "summary_products.csv   (41 lines" in part and "product-23," in part and "product-24," not in part
+    # one line for every product: whole domain, the years no product was trained on
+    assert "summary_products.csv   (421 lines" in part and "long label" not in part
+    rows = [line.split() for line in part.splitlines() if line.strip().startswith("product-")]
+    assert len(rows) == 60 and rows[0] == ["product-0", "1", "90.123", "90.0", "80.0", "50.0", "3.000"]
+    assert "... and 10 more products" in part
     assert "compare__released-released_v1.csv" in part
+
+
+def test_learning_rate_check_is_listed_with_its_values(on_argon):
+    part = on_argon["text"].split("== 5. Progress on disk")[1].split("== 6.")[0]
+    rows = part.split("learning rate check")[1].split("runs that were started")[0]
+    assert "lr-loyo-unet-y2023-d123-b100-full-s0-lr0.0003  done  22 0.881" in rows and "lr0.001" not in rows
+
+
+def test_public_chips_are_counted_without_hidden_files(on_argon):
+    assert "training 1 chips, validation 0 chips" in on_argon["text"]
+
+
+def test_minutes_of_an_interrupted_job_are_those_of_its_last_start(on_argon):
+    assert "ended, exit code 0 (20 min since the last of 2 starts)" in ledger_line(on_argon["text"], 112)
 
 
 def test_logs_section(on_argon):
@@ -377,6 +402,7 @@ def test_complete_log_of_one_job(on_argon):
     part = text.split("== 9. Complete log of job 105")[1].split("== 9. Complete log of job 111")[0]
     assert "submitted 2026-12-12 08:04:00   code abc1234   words: -N pilot argon/jobs/gpu.job --tier pilot" in part
     assert "exit_status 137" in part and "150 training chips" in part and "all shown" in part
+    assert part.count("exit_status 137") == 1
     part = text.split("== 9. Complete log of job 111")[1]
     assert "accounting of the scheduler (qacct -j 111): no record" in part
     assert "2502 lines: the first 160 and the last 640 are shown" in part

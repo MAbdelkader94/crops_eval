@@ -32,13 +32,14 @@ Updated in place. One line per step of [argon/README.md](../argon/README.md).
 | A | A4 released model on 2023 | done (job 6933987, 11 min on a GPU): map of 2023, 257 436 514 pixels, corn 35%, soybeans 27% | 2026-12-14 | 10 |
 | A | A5 evaluation of 2023 | done (job 6944130, 1 min): released model on 2023, whole domain: F1 of corn 87.3, F1 of soybean 85.8, overall accuracy 72.4, mean IoU of 13 classes 31.4, RMSE of the row crop share of the units 5.69. The table by class is asked with the next report | 2026-12-15 | 11 |
 | B | B1 HLS of all years | done (job 6944127): the stacks of 8 of 8 years are on disk. The login worked in all tasks. 2025 took 60 min with four years at the same time | 2026-12-15 | 11 |
-| B | B2 chip table of all years | **to submit** | | |
-| B | B3 public chips | **to submit** | | |
-| B | B4 pilot | **to submit**, after B2 has ended well | | |
-| C | main experiment (`t0`, `t1`, `t2`) | `t0` (the released model on the 7 other years): **to submit**. `t1`, `t2`: not started | | |
+| B | B2 chip table of all years | done (job 6945418, 4 min): about 4898 usable chips in each of the 8 years | 2026-12-15 | 12 |
+| B | B3 public chips | done (job 6945421, 4 min): 3083 of 3083 training chips and 771 of 771 validation chips of the list | 2026-12-15 | 12 |
+| B | B4 pilot | done (job 6945626): 5 of 5 runs trained, mapped and evaluated. Interrupted once and continued by itself | 2026-12-15 | 12 |
+| B | B5 check of the learning rate (tier `lr`, 12 runs) | **to submit** | | |
+| C | main experiment (`t0`, `t1`, `t2`) | `t0` done and evaluated: maps of 8 years (jobs 6933987, 6945425, 6947076). `t1`, `t2`: wait for B5 | 2026-12-15 | 12 |
 | D | extra experiments | not started | | |
 | Workflow | `update.sh`, `submit.sh`, `report.sh`, `JOB START` and `JOB END` lines | all work on Argon. `update.sh` took a new code for the first time (2a5efb9 to f53b05e). The first job of each stage gets past the lock | 2026-12-14 | 9 |
-| Training code | review before the first training: output resolution, border labels, checkpoints, GPU numbers | changed and tested on a laptop only. First use on a GPU is the pilot (B4) | 2026-12-12 | 6 |
+| Training code | review before the first training: output resolution, border labels, checkpoints, GPU numbers | used on a GPU for the first time in the pilot, no error. Continues after an interruption | 2026-12-15 | 6, 12 |
 | IDAS | is the share visible in an IDAS session? | not known. The six checks of [idas/README.md](../idas/README.md) tell | | |
 
 ## Decisions
@@ -52,19 +53,21 @@ Things that were settled once. Each line names the entry that holds the evidence
 | D3 | 2026-12-12 | Nothing is edited on Argon. The code is changed on the laptop and arrives with `bash argon/update.sh`. Jobs are submitted with `bash argon/submit.sh`. After every step one report is sent | 5 |
 | D4 | 2026-12-14 | Steps that do not need each other can be submitted together and sent in one report. Each has its own lock and its own log. A step that needs the result of another one waits for the report | 9 |
 | D5 | 2026-12-15 | One HLS year takes 6.0 GB on disk (stack) and 79 MB (observation layer), and 57 minutes alone. Eight years need about 50 GB | 10 |
+| D6 | 2026-12-15 | Batch sizes stay as they are. On an A10 (22 GB usable) the largest use is 13.0 GB (Prithvi-EO-2.0-300M), so the runs also fit on a card of 16 GB. 11 processes read the chips instead of 8: the U-Net waited for chips 82% of the time, TerraMind 40% | 12 |
+| D7 | 2026-12-15 | The best epoch of a run is chosen by the mean of the F1 scores of corn and soybean on the validation chips, not by the mean IoU of 13 classes. The paper is about these two crops. The mean IoU is still written for every epoch. Accepted by the operator on 2026-12-15 | 12 |
+| D8 | 2026-12-15 | The foundation models decide pixel by pixel (`full_resolution: true`), like the U-Net. The pilot shows that they fit on the GPU in this form. Accepted by the operator on 2026-12-15 | 12 |
+| D9 | 2026-12-15 | The learning rate is checked before `t1` (tier `lr`): 1e-4, 3e-4 and 1e-3 for each of the four networks, on the fold of 2023, judged on the validation chips. When the best value lies at an end of the range, one more value is tried. Accepted by the operator on 2026-12-15 | 12 |
 
 Not settled yet, with the step that will settle it:
 
 | Question | Settled by |
 |---|---|
-| batch size and number of reading processes of each model on an A10 (23 GB) | the pilot, step B4 (chips per second, data wait, GPU memory) |
-| time of a real run, and of all tiers | the pilot, step B4 |
-| why the Earthdata login failed for 7 jobs on 2026-12-14 | not known, and it may stay so: the 8 tasks of 2026-12-15 logged in (entry 11). The lines `Earthdata login` of their logs, asked with the next report, say whether a second try was needed |
-| time of the HLS years when four are built at the same time | 60 min for 2025 (entry 11). The `JOB END` lines of the other years are asked with the next report |
+| time of a real run, and of all tiers | estimate from the pilot in entry 12. The check of the learning rate (B5) gives the first real runs |
+| whether 11 reading processes shorten the wait for chips | `data wait` in the logs of B5 |
+| why the Earthdata login failed for 7 jobs on 2026-12-14 | not known. The 8 tasks of 2026-12-15 logged in at the first try (entry 12). Nothing left to do unless it comes back |
 | whether IDAS is used as a second window | the six checks of `idas/README.md` |
-| the measure that selects the best epoch: mean IoU of 13 classes (now) or F1 of corn and soybean | the operator, before tier `t1` (section 10 of [experiment_design.md](experiment_design.md), point 2) |
-| the output resolution of the foundation models: pixel by pixel (now) or as TerraTorch builds them | the operator, before tier `t1` (point 5). The pilot shows the cost in speed and memory |
-| a small check of the learning rates on one fold | the operator, before tier `t1` (point 7) |
+| the learning rate of each network | the check B5, before tier `t1` |
+| why the released model is weaker in 2019 and 2024 | the share of clear pixels by year (log of job 6945418), then step 08 of the evaluation |
 | the input of a frozen Prithvi encoder | the operator, before tier `x_frozen` (point 6) |
 | the other open choices of the experiment | section 10 of [experiment_design.md](experiment_design.md) |
 
@@ -572,7 +575,7 @@ cat ../report.txt
 - Open questions for the operator: do the numbers of 2023 (F1 of corn 87.3, of soybean 85.8) agree with
   the six-basin results? Not blocking for the next step
 
-### Next step on Argon (for entry 11)
+### Next step on Argon (for entry 11). Done on 2026-12-15, see entry 12
 
 No update is needed: the code on Argon (ce0cf44) is the right one. In the folder
 `/Dedicated/lss-nasa-nfews/crops_paper1/crops_eval`.
@@ -625,4 +628,122 @@ ls -lh ../work/hls
 
 ```bash
 cat ../work/products/released-released_v1/tables/table3_domain_by_year.csv
+```
+
+### 12. 2026-12-15, sixth report: the released model on all years, the pilot of the five models, all evaluated
+
+- Date: report of 2026-12-15 19:08 CST, with the complete log of the pilot. Jobs submitted 14:44 to 18:12
+- Stage and step: B2, B3, B4, the first command of stage C (`t0`), A5 again for the new maps
+- Code: ce0cf44 for all jobs
+- Job: `chips` 6945418, `public_chips` 6945421, `t0` 6945425, `pilot` 6945626, `evaluate` 6947076
+- What was run: the commands of the next step of entry 11, then `argon/jobs/evaluate.job --steps 03,04`
+- Outcome: finished, all five with exit code 0.
+  - released model, whole domain, by year (table `table3_domain_by_year.csv`). 2022 is the year of its training
+    chips and is not in this table. Mean of the 7 years: F1 of corn 84.2, F1 of soybean 82.1
+
+    | Year | F1 corn | F1 soybean | OA (13 classes) | Quantity disagreement |
+    |---|---|---|---|---|
+    | 2018 | 83.8 | 80.4 | 68.2 | 13.4 |
+    | 2019 | 80.0 | 80.5 | 62.5 | 17.8 |
+    | 2020 | 84.2 | 81.1 | 69.5 | 10.2 |
+    | 2021 | 85.7 | 83.7 | 70.4 | 13.4 |
+    | 2023 | 87.3 | 85.8 | 72.4 | 12.2 |
+    | 2024 | 81.6 | 80.2 | 63.2 | 22.7 |
+    | 2025 | 86.5 | 83.0 | 72.5 | 10.8 |
+
+  - 2019 and 2024 are the weak years. In 2024 the model misses corn and soybean (producer accuracy 76.7 and
+    72.4, user accuracy 87.0 and 89.9). 2019 was the year of late planting. The cause is not shown yet
+  - pilot, map of 2023, whole domain, against the benchmark. The networks were trained for 2 epochs on 1050
+    chips, so their numbers say nothing about the real runs
+
+    | Product | F1 corn | F1 soybean | OA | Mean IoU |
+    |---|---|---|---|---|
+    | released model | 87.3 | 85.8 | 72.4 | 31.4 |
+    | LightGBM on single pixels (pilot) | 90.1 | 89.2 | 81.1 | 38.7 |
+    | Prithvi-EO-1.0-100M (pilot) | 78.9 | 76.8 | 60.0 | 15.3 |
+    | Prithvi-EO-2.0-300M (pilot) | 78.7 | 81.5 | 62.8 | 18.2 |
+
+    The report was cut before the rows of the U-Net and TerraMind for the whole domain
+  - LightGBM, trained on 315 000 pixels of Iowa from 7 other years, is better than the released model in 2023.
+    One year and a small training set: a first sign that regional labels matter, not a result
+  - speed and memory of the pilot on an A10 (second epoch):
+
+    | Model | Chips per second | Data wait | GPU memory | One map |
+    |---|---|---|---|---|
+    | U-Net | 65.0 | 82% | 2.0 GB | 3.3 min |
+    | Prithvi-EO-1.0-100M | 58.7 | 14% | 6.0 GB (first epoch 7.3) | 4.7 min |
+    | Prithvi-EO-2.0-300M | 23.6 | 5% | 13.0 GB | 7.2 min |
+    | TerraMind-base | 40.1 | 40% | 11.9 GB | 4.5 min |
+    | LightGBM (12 cores) | | | | 19.3 min |
+
+  - estimate for the real runs from these speeds, with 40 epochs (the most that is possible, most runs stop
+    earlier), training and mapping, without the wait in the queue: one run of a fold 1.9 h (U-Net), 2.1 h
+    (Prithvi 100M), 5.1 h (Prithvi 300M), 3.0 h (TerraMind). `t1` and `t2` together 16, 18, 44 and 26 h,
+    in sum about 105 GPU hours. One job per model, all at the same time: about 2 days for the longest
+  - the pilot was interrupted by the scheduler while LightGBM made its map, and continued by itself at 17:16.
+    The report said `20 min`, which is the last start only. The steps in the log add up to about 46 min.
+    The scheduler also moved the job several times before its first start (`failed 24 : migrating`)
+  - the GPU of a job is named in its first line (`GPU 4`, then `GPU 2`)
+  - `hls` 6944127: no line `Earthdata login`, so every task logged in at the first try. 58 to 62 min per year
+    with four at the same time. Each stack has 6.0 GB, the folder 49 GB
+  - the report counted 6166 and 1542 public chips, exactly twice the right number. 12332 files were unpacked,
+    four for each chip instead of two. Most likely the archive was made on a Mac and holds a hidden file
+    `._name` next to every file. Not shown yet. No effect on the training: it reads the chips of the list only
+- Changes made for this entry, on the laptop: 11 reading processes (D6). The best epoch by corn and soybean
+  (D7). The tier `lr` (D9). Hidden files are left out when the public chips are unpacked and counted. The
+  report gives the minutes of an interrupted job as `since the last of N starts`, one line of results for
+  every product, and the values of the learning rate check
+- Evidence: `report.txt` of 2026-12-15 19:08:40, and the three commands after it. 130 tests pass on the laptop
+- Decision and next step: D6 to D9. Stage B is complete except for B5, the check of the learning rate
+- Open questions for the operator: do the numbers of the released model agree with the six-basin results?
+
+### Next step on Argon (for entry 12)
+
+Only after the assistant says that the changes are on GitHub. In the folder
+`/Dedicated/lss-nasa-nfews/crops_paper1/crops_eval`.
+
+First, get the changes. The last line must start with `UPDATED ce0cf44 ->`.
+
+```bash
+bash argon/update.sh
+```
+
+Second, submit five jobs. Each answer must start with `SUBMITTED`.
+
+```bash
+bash argon/submit.sh argon/jobs/tests.job
+```
+
+```bash
+bash argon/submit.sh -N lr_unet argon/jobs/gpu.job --tier lr --only unet
+```
+
+```bash
+bash argon/submit.sh -N lr_p100 argon/jobs/gpu.job --tier lr --only prithvi_v1_100
+```
+
+```bash
+bash argon/submit.sh -N lr_p300 argon/jobs/gpu.job --tier lr --only prithvi_v2_300
+```
+
+```bash
+bash argon/submit.sh -N lr_tmind argon/jobs/gpu.job --tier lr --only terramind_base
+```
+
+Third, the next day, make the report and send all of it, with the answers of the two commands after it.
+
+```bash
+bash argon/report.sh
+```
+
+```bash
+cat ../report.txt
+```
+
+```bash
+cat logs/chips.o6945418
+```
+
+```bash
+ls -a ../work/public_chips/training_chips | grep -c '^\._'
 ```

@@ -42,7 +42,8 @@ def unpack(archive, root, split):
     tmp.mkdir(parents=True)
     with tarfile.open(archive) as tar:
         tar.extractall(tmp, filter="data")            # refuses links and paths that leave the folder
-    files = list(tmp.rglob("*.tif"))
+    # an archive made on a Mac can hold a small hidden file ._name next to every file. They are no images
+    files = [f for f in tmp.rglob("*.tif") if not f.name.startswith("._")]
     if not files:
         raise RuntimeError(f"no GeoTIFF in {archive}")
     target = root / f"{split}_chips"

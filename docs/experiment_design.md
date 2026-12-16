@@ -141,13 +141,21 @@ that the dates and the cloud contamination can be used as explanatory variables 
 
 **Training.** AdamW, learning rate 1e-4 for the decoder and 1e-5 for a pretrained encoder (1e-3 for
 the U-Net from scratch), warm-up of two epochs then cosine decay, at most 40 epochs, stopped after 8
-epochs without improvement of the mean IoU on the validation chips. Cross entropy with class weights
+epochs without improvement of the mean F1 score of corn and soybean on the validation chips. The epoch with
+the best value is kept. The learning rates are checked before the main runs (tier `lr`, below). Cross entropy with class weights
 from median frequency balancing, limited to the range 0.25 to 4. Flips, rotations by 90 degrees and,
 for the Iowa chips, a random shift of the window. Mixed precision. Every run makes at least 1,500
 updates, so that a small training set is not also a short training: the chips of a run with few
 chips (label budgets) are repeated inside each epoch, with new flips, rotations and shifts each
 time. The number of epochs, the patience and the number of validations are then the same for every
 run.
+
+**Learning rate check** (tier `lr`). Every network is trained with the decoder at 1e-4, 3e-4 and 1e-3 (a
+pretrained encoder gets a tenth of it) on the fold of 2023, with the recipe above. For each network the value
+with the best F1 score of corn and soybean on the validation chips is used in all later runs. When the best
+value lies at an end of the range, one more value is tried. No map of 2023 is made, so the test year and the
+held-out block of this fold play no role in the choice. One limit: the validation chips come from the other
+years, which are test years of other folds.
 
 **Maps.** A 224 pixel window moves with a step of 112 pixels, the class probabilities are averaged
 where windows overlap. The windows sit on one lattice for the whole domain. A pixel gets a class only
@@ -183,7 +191,8 @@ fine-tuning year of either product.
 | `x_seeds` | 32 | 8 | 32 |
 | Total | 209 (168 networks, 41 LightGBM) | 52 | 252 |
 
-The pilot tier adds five short runs (every model once). The optional tiers add 12 runs.
+The pilot tier adds five short runs (every model once), the learning rate check 12 runs without maps. The
+optional tiers add 12 runs.
 
 Compute, as an order of magnitude before the pilot: 250 to 300 GPU hours for all tiers on one modern
 GPU with at least 24 GB of memory, of which `t2` and `x_seeds` take about two thirds. The pilot tier
@@ -222,25 +231,24 @@ tiers can be added or dropped without touching them.
 
 1. Which tiers to run. Recommended: `t0`, `t1`, `t2` first, then `x_dates` and `x_frozen`, then
    `x_seeds`, and `x_budget` last (it is the largest and answers the question that matters least here).
-2. Selection metric of the checkpoint: mean IoU of the 13 classes (default) or F1 of corn and soybean.
+2. Settled on 2026-12-15 (D7 in [results_log.md](results_log.md)): mean F1 of corn and soybean, not mean IoU.
    The paper is about corn and soybean, and the mean IoU gives the same weight to a rare class as to
-   corn. Decide before `t1`, because it changes which epoch of every run is kept.
+   corn.
 3. Equivalence margin: 3 points (default).
 4. Whether the TerraMind result goes in the main text or in the supplement.
-5. The output resolution of the foundation models (Section 3): two learned upsampling steps so that
+5. Settled on 2026-12-15 (D8): the default. The output resolution of the foundation models (Section 3): two learned upsampling steps so that
    they decide pixel by pixel (default), or the decoder as TerraTorch builds it. The default departs
    from the published recipes of Prithvi and TerraMind, in favour of a comparison in which the output
-   resolution is equal. Decide before `t1`.
+   resolution is equal.
 6. The input of a frozen Prithvi encoder (`x_frozen`, `o_big`). TerraMind gets its input in the
    statistics of its own pretraining. Prithvi gets the normalization of this study, which differs
    from the one it was pretrained with by a factor of 2 to 8 depending on the band. A fine-tuned
    encoder adapts to that, a frozen one cannot, so the frozen comparison would favour TerraMind.
    Decide before `x_frozen`: rescale the input of Prithvi as well, or state it as a limit.
-7. Learning rates. One recipe is used for all encoders (Section 7). The published recipes differ:
+7. Settled on 2026-12-15 (D9): checked with the tier `lr` before `t1`. Learning rates. One recipe is used for all encoders (Section 7). The published recipes differ:
    1.5e-5 for the crop model of Prithvi-EO-1.0, 3e-4 in the multi-crop example of Prithvi-EO-2.0,
    2e-5 in an example of TerraMind. A reviewer can ask whether a model lost because of the recipe. A
-   small check on one fold (three learning rates per encoder) answers that. It is not in the matrix
-   yet.
+   small check on one fold (three learning rates per network) answers that.
 8. For the text of the paper: the spread between seeds (`x_seeds`) next to the bootstrap verdicts, the
    number of parameters of every network (stored in `run.json`), and the GPU hours (stored in
    `status.json`).

@@ -181,7 +181,11 @@ classify() {
     if [ "$code" != - ]; then
         ST="ended, exit code $code"
         if [ "$min" != - ]; then
-            ST="$ST ($min min)"
+            if [ "$starts" -gt 1 ]; then          # an interrupted job: the minutes before its last start are not in it
+                ST="$ST ($min min since the last of $starts starts)"
+            else
+                ST="$ST ($min min)"
+            fi
         fi
         if [ "$code" = 0 ]; then KIND=ok; else KIND=bad; fi
     elif [ -z "$f" ]; then
@@ -537,7 +541,7 @@ report() {
             row "chip table (chip_index.parquet)" "no"
         fi
         if [ -d "$WORK/public_chips" ]; then
-            row "public chips of 2022" "training $(ls -f "$WORK/public_chips/training_chips" 2>/dev/null | grep -c '_merged\.tif$') chips, validation $(ls -f "$WORK/public_chips/validation_chips" 2>/dev/null | grep -c '_merged\.tif$') chips (the data set has 3083 and 771)"
+            row "public chips of 2022" "training $(ls -f "$WORK/public_chips/training_chips" 2>/dev/null | grep -c '^[^.].*_merged\.tif$') chips, validation $(ls -f "$WORK/public_chips/validation_chips" 2>/dev/null | grep -c '^[^.].*_merged\.tif$') chips (the data set has 3083 and 771)"
         else
             row "public chips of 2022" "no"
         fi
@@ -631,6 +635,7 @@ report() {
                     total++
                     if (!($1 in seen)) { seen[$1] = 1; tiers[++nt] = $1 }
                     cnt[$1, $3]++; per[$1]++
+                    if ($1 == "lr" && $3 != "none") { r = $0; gsub(/  +/, "  ", r); sub(/^ *lr +/, "", r); lrs[++nlr] = r }
                     m = maps(); split(m, ab, "/")
                     started = (($3 != "none" && $3 != "n/a") || ab[1] + 0 > 0)
                     complete = (($3 == "done" || $3 == "n/a") && ab[1] == ab[2])
@@ -643,6 +648,10 @@ report() {
                         line = ""
                         for (j = 1; j <= ns; j++) if (cnt[tiers[i], st[j]] > 0) line = line (line == "" ? "" : ", ") cnt[tiers[i], st[j]] " " st[j]
                         printf "    %-10s %3d runs:  %s\n", tiers[i], per[tiers[i]], line
+                    }
+                    if (nlr > 0) {
+                        print "learning rate check (run, state, number of epochs, best value on the validation chips, hours):"
+                        for (i = 1; i <= nlr; i++) print "    " lrs[i]
                     }
                     if (nopen == 0) { print "runs that were started and are not complete: none"; exit }
                     printf "runs that were started and are not complete (training not done, or maps missing): %d", nopen
@@ -678,8 +687,16 @@ report() {
     say "7. Results"
     s="$WORK/comparisons/summary_products.csv"
     if [ -s "$s" ]; then
-        echo "comparisons/summary_products.csv   ($(wc -l < "$s" | tr -d ' ') lines, written $(mtime "$s")). Its first 25 lines:"
-        head -n 25 "$s" | cut -c1-290 | indent
+        echo "comparisons/summary_products.csv   ($(wc -l < "$s" | tr -d ' ') lines, written $(mtime "$s"))."
+        echo "Whole domain, only the years that no product has seen in training:"
+        # the label of a product is text in quotes with commas in it: it is taken out before the line is cut at the commas
+        sed 's/"[^"]*"//' "$s" | awk -F, '
+            NR == 1 { printf "%-48s %7s %8s %11s %7s %7s %13s\n", "product", "n_years", "F1_corn", "F1_soybean", "OA", "mIoU", "rmse_rowcrop"; next }
+            $3 == "all" && $4 == "unseen" {
+                n++
+                if (n <= 60) printf "%-48s %7s %8s %11s %7s %7s %13s\n", $1, $5, $6, $7, $8, $9, $10
+            }
+            END { if (n > 60) printf "... and %d more products\n", n - 60 }' | indent
         for f in "$WORK"/comparisons/compare__*.csv; do
             echo "also there: comparisons/$(basename "$f")   ($(wc -l < "$f" | tr -d ' ') lines, written $(mtime "$f"))"
         done
@@ -759,10 +776,12 @@ report() {
             elif command -v qacct >/dev/null 2>&1; then
                 x="$(timeout 120 qacct -j "$id" 2>/dev/null \
                     | grep -E '^(qname|hostname|taskid|start_time|end_time|failed|exit_status|ru_wallclock|maxvmem) ' \
-                    | head -n 36 | sed 's/  */ /g; s/ *$//' | cut -c1-200)"
-                echo "accounting of the scheduler (qacct -j $id): ${x:+as follows}${x:-no record}"
+                    | tail -n 18 | sed 's/  */ /g; s/ *$//' | cut -c1-200)"
                 if [ -n "$x" ]; then
+                    echo "accounting of the scheduler (qacct -j $id), the last records:"
                     printf '%s\n' "$x" | indent
+                else
+                    echo "accounting of the scheduler (qacct -j $id): no record"
                 fi
             fi
         fi
