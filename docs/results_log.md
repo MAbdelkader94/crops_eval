@@ -25,7 +25,7 @@ Updated in place. One line per step of [argon/README.md](../argon/README.md).
 |---|---|---|---|---|
 | Setup | 2.3 environment on Argon | done | 2026-12-04 | 1 |
 | Setup | 3.3 `check_cpu`, `check_gpu` | passed with the new parts (jobs 6924556, 6924558) | 2026-12-13 | 8 |
-| Setup | 4 tests | 123 passed, 1 skipped as intended (job 6944121, code ce0cf44, 12 min) | 2026-12-15 | 11 |
+| Setup | 4 tests | 129 passed, 1 skipped as intended (job 6947480, code 86e3cd9, 11 min) | 2026-12-15 | 13 |
 | A | A1 `prepare` | done (job 6929006, 16 min): benchmark of 8 years, grid, rasters of the watersheds, counties and public chips | 2026-12-14 | 9 |
 | A | A2 HLS of 2023 | done (job 6929010 task 2023, 57 min): `stack_2023.tif` 6.0 GB, `obs_2023.tif` 79 MB, 45 tiles in each of the three windows. Its share of valid pixels comes with the chip table | 2026-12-14 | 9, 10 |
 | A | A3 chip table | done for 2023 (job 6944123, 1 min): 5192 chips of the domain, 4898 usable, mean share of valid pixels 0.983, of clear pixels 0.829 | 2026-12-15 | 11 |
@@ -35,11 +35,11 @@ Updated in place. One line per step of [argon/README.md](../argon/README.md).
 | B | B2 chip table of all years | done (job 6945418, 4 min): about 4898 usable chips in each of the 8 years | 2026-12-15 | 12 |
 | B | B3 public chips | done (job 6945421, 4 min): 3083 of 3083 training chips and 771 of 771 validation chips of the list | 2026-12-15 | 12 |
 | B | B4 pilot | done (job 6945626): 5 of 5 runs trained, mapped and evaluated. Interrupted once and continued by itself | 2026-12-15 | 12 |
-| B | B5 check of the learning rate (tier `lr`, 12 runs) | **to submit** | | |
-| C | main experiment (`t0`, `t1`, `t2`) | `t0` done and evaluated: maps of 8 years (jobs 6933987, 6945425, 6947076). `t1`, `t2`: wait for B5 | 2026-12-15 | 12 |
+| B | B5 check of the learning rate (tier `lr`, 16 runs) | 12 of 16 done (jobs 6947481, 6947483, 6947484, 6947486). The best of three values is 1e-3 for all four networks, the end of the range. The fourth value, 3e-3: **to submit** | 2026-12-16 | 13 |
+| C | main experiment (`t0`, `t1`, `t2`) | `t0` done and evaluated: maps of 8 years (jobs 6933987, 6945425, 6947076). `t1`, `t2`: LightGBM **to submit**, the networks wait for B5 | 2026-12-16 | 13 |
 | D | extra experiments | not started | | |
 | Workflow | `update.sh`, `submit.sh`, `report.sh`, `JOB START` and `JOB END` lines | all work on Argon. `update.sh` took a new code for the first time (2a5efb9 to f53b05e). The first job of each stage gets past the lock | 2026-12-14 | 9 |
-| Training code | review before the first training: output resolution, border labels, checkpoints, GPU numbers | used on a GPU for the first time in the pilot, no error. Continues after an interruption | 2026-12-15 | 6, 12 |
+| Training code | review before the first training: output resolution, border labels, checkpoints, GPU numbers | used on a GPU for the first time in the pilot, no error. Continues after an interruption. 12 trainings of 40 epochs ended well | 2026-12-16 | 6, 12, 13 |
 | IDAS | is the share visible in an IDAS session? | not known. The six checks of [idas/README.md](../idas/README.md) tell | | |
 
 ## Decisions
@@ -57,17 +57,17 @@ Things that were settled once. Each line names the entry that holds the evidence
 | D7 | 2026-12-15 | The best epoch of a run is chosen by the mean of the F1 scores of corn and soybean on the validation chips, not by the mean IoU of 13 classes. The paper is about these two crops. The mean IoU is still written for every epoch. Accepted by the operator on 2026-12-15 | 12 |
 | D8 | 2026-12-15 | The foundation models decide pixel by pixel (`full_resolution: true`), like the U-Net. The pilot shows that they fit on the GPU in this form. Accepted by the operator on 2026-12-15 | 12 |
 | D9 | 2026-12-15 | The learning rate is checked before `t1` (tier `lr`): 1e-4, 3e-4 and 1e-3 for each of the four networks, on the fold of 2023, judged on the validation chips. When the best value lies at an end of the range, one more value is tried. Accepted by the operator on 2026-12-15 | 12 |
+| D10 | 2026-12-16 | The check of the learning rate gets a fourth value, 3e-3, as D9 says. It ends there: the best of the four values is used, also when it is 3e-3 | 13 |
 
 Not settled yet, with the step that will settle it:
 
 | Question | Settled by |
 |---|---|
-| time of a real run, and of all tiers | estimate from the pilot in entry 12. The check of the learning rate (B5) gives the first real runs |
-| whether 11 reading processes shorten the wait for chips | `data wait` in the logs of B5 |
+| time of a real run with its map on an A10 | estimate in entry 12. Trainings of 40 epochs on a card of 44 GB are measured (entry 13) |
 | why the Earthdata login failed for 7 jobs on 2026-12-14 | not known. The 8 tasks of 2026-12-15 logged in at the first try (entry 12). Nothing left to do unless it comes back |
 | whether IDAS is used as a second window | the six checks of `idas/README.md` |
-| the learning rate of each network | the check B5, before tier `t1` |
-| why the released model is weaker in 2019 and 2024 | the share of clear pixels by year (log of job 6945418), then step 08 of the evaluation |
+| the learning rate of each network | the fourth value of B5, before tier `t1` |
+| why the released model is weaker in 2019 and 2024 | not explained by the mean share of clear pixels (entry 13). The share of each window, the dates of the scenes, and step 08 of the evaluation |
 | the input of a frozen Prithvi encoder | the operator, before tier `x_frozen` (point 6) |
 | the other open choices of the experiment | section 10 of [experiment_design.md](experiment_design.md) |
 
@@ -697,7 +697,7 @@ cat ../work/products/released-released_v1/tables/table3_domain_by_year.csv
 - Decision and next step: D6 to D9. Stage B is complete except for B5, the check of the learning rate
 - Open questions for the operator: do the numbers of the released model agree with the six-basin results?
 
-### Next step on Argon (for entry 12)
+### Next step on Argon (for entry 12). Done on 2026-12-15 and 2026-12-16, see entry 13
 
 Only after the assistant says that the changes are on GitHub. In the folder
 `/Dedicated/lss-nasa-nfews/crops_paper1/crops_eval`.
@@ -746,4 +746,90 @@ cat logs/chips.o6945418
 
 ```bash
 ls -a ../work/public_chips/training_chips | grep -c '^\._'
+```
+
+### 13. 2026-12-16, seventh report: the check of the learning rate ends at the end of its range for all networks
+
+- Date: report of 2026-12-16 14:01 CST. Jobs submitted on 2026-12-15 19:33, the last one ended 2026-12-16 07:33
+- Stage and step: B5, and the tests
+- Code: 86e3cd9 for all jobs
+- Job: `tests` 6947480, `lr_unet` 6947481, `lr_p100` 6947483, `lr_p300` 6947484, `lr_tmind` 6947486
+- What was run: the commands of the next step of entry 12
+- Outcome: finished, all five with exit code 0. Tests: 129 passed, 1 skipped. All 12 runs made the full 40 epochs.
+  The four jobs were interrupted once or twice and continued by themselves
+- Key numbers:
+  - best mean F1 score of corn and soybean on the 1050 validation chips, and hours of training on a
+    card of 44 GB (an A40 for Prithvi 100M, the report does not name the other cards)
+
+    | Network | 1e-4 | 3e-4 | 1e-3 | Hours per run |
+    |---|---|---|---|---|
+    | U-Net | 0.923 | 0.930 | **0.932** | 0.7 |
+    | Prithvi-EO-1.0-100M | 0.926 | 0.932 | **0.935** | 1.5 |
+    | Prithvi-EO-2.0-300M | 0.942 | 0.945 | **0.946** | 3.7 |
+    | TerraMind-base | 0.933 | 0.937 | **0.940** | 1.1 |
+
+  - the best value is the highest one tried for all four networks, so D9 asks for one more value. The steps get
+    small: from 3e-4 to 1e-3 the gain is 0.001 to 0.003. One seed and one fold, so the size of the noise is not known
+  - in the runs with 1e-3 the value hardly changes in the last epochs, so 40 epochs are enough for them
+  - wait for chips: U-Net 75% (82% in the pilot), TerraMind 14 to 18% (40%), Prithvi 0 to 2%. Speed 180, 118, 87
+    and 33.5 chips/s (U-Net, TerraMind, Prithvi 100M, Prithvi 300M). The cards changed too, so the part of the 11
+    reading processes cannot be told. The U-Net still waits most of the time, but it is the shortest job
+  - share of clear pixels by year (mean of the domain chips, log of job 6945418):
+
+    | Year | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 |
+    |---|---|---|---|---|---|---|---|---|
+    | Clear | 0.801 | 0.691 | 0.646 | 0.775 | 0.701 | 0.829 | 0.687 | 0.684 |
+
+    2020 and 2025 have less clear sky than 2019 and 2024, and the released model is better there (entry 12). So
+    the mean share of clear pixels alone does not explain the weak years 2019 and 2024. It can still be one window
+  - public chips: 6166 hidden files in the folder of the 3083 training chips, one for each of the two files of a
+    chip. This confirms the cause given in entry 12. They do no harm
+- Changes made for this entry, on the laptop: the value 3e-3 in the tier `lr` (16 runs now), the documents
+- Evidence: `report.txt` of 2026-12-16 14:01:34, and the two commands after it
+- Decision and next step: D10. The fourth value for the four networks. At the same time the LightGBM runs of `t1`
+  and `t2`, which have no such learning rate to settle
+- Open questions for the operator: do the numbers of the released model agree with the six-basin results?
+
+### Next step on Argon (for entry 13)
+
+Only after the assistant says that the changes are on GitHub. In the folder
+`/Dedicated/lss-nasa-nfews/crops_paper1/crops_eval`.
+
+First, get the changes. The last line must start with `UPDATED 86e3cd9 ->`.
+
+```bash
+bash argon/update.sh
+```
+
+Second, submit five jobs. Each answer must start with `SUBMITTED`. The twelve runs that are done are not trained
+again.
+
+```bash
+bash argon/submit.sh -N lr_unet argon/jobs/gpu.job --tier lr --only unet
+```
+
+```bash
+bash argon/submit.sh -N lr_p100 argon/jobs/gpu.job --tier lr --only prithvi_v1_100
+```
+
+```bash
+bash argon/submit.sh -N lr_p300 argon/jobs/gpu.job --tier lr --only prithvi_v2_300
+```
+
+```bash
+bash argon/submit.sh -N lr_tmind argon/jobs/gpu.job --tier lr --only terramind_base
+```
+
+```bash
+bash argon/submit.sh argon/jobs/lgbm.job --tier t1 t2
+```
+
+Third, when the jobs have ended, make the report and send all of it.
+
+```bash
+bash argon/report.sh
+```
+
+```bash
+cat ../report.txt
 ```

@@ -150,10 +150,11 @@ chips (label budgets) are repeated inside each epoch, with new flips, rotations 
 time. The number of epochs, the patience and the number of validations are then the same for every
 run.
 
-**Learning rate check** (tier `lr`). Every network is trained with the decoder at 1e-4, 3e-4 and 1e-3 (a
+**Learning rate check** (tier `lr`). Every network is trained with the decoder at 1e-4, 3e-4, 1e-3 and 3e-3 (a
 pretrained encoder gets a tenth of it) on the fold of 2023, with the recipe above. For each network the value
-with the best F1 score of corn and soybean on the validation chips is used in all later runs. When the best
-value lies at an end of the range, one more value is tried. No map of 2023 is made, so the test year and the
+with the best F1 score of corn and soybean on the validation chips is used in all later runs. Three
+values were tried first. The best was 1e-3, the end of the range, for all four networks, so 3e-3 was
+added. The check ends there, whichever value is the best. No map of 2023 is made, so the test year and the
 held-out block of this fold play no role in the choice. One limit: the validation chips come from the other
 years, which are test years of other folds.
 
@@ -191,7 +192,7 @@ fine-tuning year of either product.
 | `x_seeds` | 32 | 8 | 32 |
 | Total | 209 (168 networks, 41 LightGBM) | 52 | 252 |
 
-The pilot tier adds five short runs (every model once), the learning rate check 12 runs without maps. The
+The pilot tier adds five short runs (every model once), the learning rate check 16 runs without maps. The
 optional tiers add 12 runs.
 
 Compute, as an order of magnitude before the pilot: 250 to 300 GPU hours for all tiers on one modern
@@ -248,7 +249,7 @@ tiers can be added or dropped without touching them.
 7. Settled on 2026-12-15 (D9): checked with the tier `lr` before `t1`. Learning rates. One recipe is used for all encoders (Section 7). The published recipes differ:
    1.5e-5 for the crop model of Prithvi-EO-1.0, 3e-4 in the multi-crop example of Prithvi-EO-2.0,
    2e-5 in an example of TerraMind. A reviewer can ask whether a model lost because of the recipe. A
-   small check on one fold (three learning rates per network) answers that.
+   small check on one fold (four learning rates per network) answers that.
 8. For the text of the paper: the spread between seeds (`x_seeds`) next to the bootstrap verdicts, the
    number of parameters of every network (stored in `run.json`), and the GPU hours (stored in
    `status.json`).

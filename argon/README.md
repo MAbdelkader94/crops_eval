@@ -336,8 +336,10 @@ The line before the end line of the log `logs/pilot.o<number>` must say `N of N 
 the same number twice. Send the report: the batch sizes and the time needed by the real runs are
 settled from the pilot (section 6.3), and written into [docs/results_log.md](../docs/results_log.md).
 
-B5. The check of the learning rate: three values for each of the four networks, on the fold of 2023. These are
-full trainings without maps. One job per network, all submitted at once, at most 6 to 16 hours each:
+B5. The check of the learning rate: four values for each of the four networks, on the fold of 2023. These are
+full trainings without maps. One job per network, all submitted at once. One training took 0.7 h (U-Net), 1.1 h
+(TerraMind), 1.5 h (Prithvi 100M) and 3.7 h (Prithvi 300M) on a card of 44 GB, and takes longer on an A10. A value that
+is done is not trained again:
 
 ```bash
 bash argon/submit.sh -N lr_unet argon/jobs/gpu.job --tier lr --only unet
@@ -360,7 +362,8 @@ rate of each network is then written into `experiments.yaml` on the laptop, befo
 
 ### Stage C. The main experiment
 
-Do not start this stage before the learning rates of step B5 are settled, because they change every run. The
+Do not start the networks of this stage before the learning rates of step B5 are settled, because they change
+every run of a network. LightGBM (the last job below) does not use them and can run during B5. The
 measure that selects the best epoch and the output resolution of the foundation models were settled after the
 pilot (decisions D7 and D8 in [docs/results_log.md](../docs/results_log.md)).
 
@@ -770,7 +773,6 @@ Measured on Argon between 4 and 6 December 2026:
 
 Not run on Argon yet:
 
-- a training at full length (B5, stages C and D). The pilot had 2 epochs
 - training on the public chips (tier `t1`)
 - steps 05 to 09 of the evaluation
 - a refusal of `bash argon/update.sh` or `bash argon/submit.sh`. They were tested on a laptop with a
@@ -782,6 +784,7 @@ The points that can still need a change:
 - the number of slots and the memory of the jobs (`#$ -pe smp` in the job files)
 - the time of each step: measured so far are the tests (9 to 12 min), A1 (16 min), one year of satellite
   images (57 to 62 min), one map of the released model (6 to 11 min), one map of another network (3 to 7 min)
-  and the evaluation of 13 maps (15 min). The time of a real training is an estimate so far: 2 to 5 hours
+  and the evaluation of 13 maps (15 min). One training of 40 epochs on a card of
+  44 GB takes 0.7 to 3.7 h (B5). On an A10 it is an estimate: 2 to 5 hours with the map
 
 The current state of every step is kept in [docs/results_log.md](../docs/results_log.md).

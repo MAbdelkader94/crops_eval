@@ -125,13 +125,13 @@ tiers:
     overrides: {epochs: 2, train_chips_per_year: 150, patience: 2, min_steps: 0}
     tag: pilot
   lr:
-    about: check of the learning rate, done before t1. The same three values for every network, on one fold. The
+    about: check of the learning rate, done before t1. The same four values for every network, on one fold. The
       choice is made on the validation chips. No map is made, so the test year plays no role
     optional: true
     regime: loyo
     models: [unet, prithvi_v1_100, prithvi_v2_300, terramind_base]
     folds: [2023]
-    grid: {lr: [1.0e-4, 3.0e-4, 1.0e-3]}      # of the decoder. A pretrained encoder gets a tenth of it
+    grid: {lr: [1.0e-4, 3.0e-4, 1.0e-3, 3.0e-3]}      # of the decoder. A pretrained encoder gets a tenth of it
     tag: lr
     maps: false
   t0:

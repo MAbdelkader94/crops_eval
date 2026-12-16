@@ -79,10 +79,11 @@ def test_axes_change_the_name_and_the_settings():
 def test_the_learning_rate_check_has_its_own_names_and_makes_no_map():
     rs = all_runs(include_optional=True)
     check = [r for r in rs if r["tier"] == "lr"]
-    assert len(check) == 12 and {r["fold"] for r in check} == {2023}
+    assert len(check) == 16 and {r["fold"] for r in check} == {2023}
     for model in ("prithvi_v1_100", "prithvi_v2_300", "terramind_base", "unet"):
-        assert sorted(r["hp"]["lr"] for r in check if r["model"] == model) == [1e-4, 3e-4, 1e-3]
-    assert "lr-loyo-unet-y2023-d123-b100-full-s0-lr0.0003" in {r["run_id"] for r in check}
+        assert sorted(r["hp"]["lr"] for r in check if r["model"] == model) == [1e-4, 3e-4, 1e-3, 3e-3]
+    names = {r["run_id"] for r in check}
+    assert {f"lr-loyo-unet-y2023-d123-b100-full-s0-lr{v}" for v in ("0.0001", "0.0003", "0.001", "0.003")} <= names
     # no map of the test year is made, so the test year cannot play a role in the choice
     prods = runs.products(rs, YEARS)
     assert all(prods[r["product_id"]]["years"] == [] for r in check)
