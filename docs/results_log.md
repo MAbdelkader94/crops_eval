@@ -35,8 +35,8 @@ Updated in place. One line per step of [argon/README.md](../argon/README.md).
 | B | B2 chip table of all years | done (job 6945418, 4 min): about 4898 usable chips in each of the 8 years | 2026-12-15 | 12 |
 | B | B3 public chips | done (job 6945421, 4 min): 3083 of 3083 training chips and 771 of 771 validation chips of the list | 2026-12-15 | 12 |
 | B | B4 pilot | done (job 6945626): 5 of 5 runs trained, mapped and evaluated. Interrupted once and continued by itself | 2026-12-15 | 12 |
-| B | B5 check of the learning rate (tier `lr`, 16 runs) | 12 of 16 done (jobs 6947481, 6947483, 6947484, 6947486). The best of three values is 1e-3 for all four networks, the end of the range. The fourth value, 3e-3: **to submit** | 2026-12-16 | 13 |
-| C | main experiment (`t0`, `t1`, `t2`) | `t0` done and evaluated: maps of 8 years (jobs 6933987, 6945425, 6947076). `t1`, `t2`: LightGBM **to submit**, the networks wait for B5 | 2026-12-16 | 13 |
+| B | B5 check of the learning rate (tier `lr`, 16 runs) | done. 1e-3 is the best of four values for all four networks. With 3e-3 the three foundation models broke off (loss not finite), the U-Net was lower. These three runs stay listed as failed | 2026-12-17 | 13, 14 |
+| C | main experiment (`t0`, `t1`, `t2`) | `t0` done and evaluated: maps of 8 years (jobs 6933987, 6945425, 6947076). LightGBM of `t1` and `t2`: 9 of 9 runs, 16 maps (job 6952204, 559 min), not evaluated yet. The four networks of `t1` and `t2`: **to submit**, with the evaluation | 2026-12-17 | 14 |
 | D | extra experiments | not started | | |
 | Workflow | `update.sh`, `submit.sh`, `report.sh`, `JOB START` and `JOB END` lines | all work on Argon. `update.sh` took a new code for the first time (2a5efb9 to f53b05e). The first job of each stage gets past the lock | 2026-12-14 | 9 |
 | Training code | review before the first training: output resolution, border labels, checkpoints, GPU numbers | used on a GPU for the first time in the pilot, no error. Continues after an interruption. 12 trainings of 40 epochs ended well | 2026-12-16 | 6, 12, 13 |
@@ -58,6 +58,7 @@ Things that were settled once. Each line names the entry that holds the evidence
 | D8 | 2026-12-15 | The foundation models decide pixel by pixel (`full_resolution: true`), like the U-Net. The pilot shows that they fit on the GPU in this form. Accepted by the operator on 2026-12-15 | 12 |
 | D9 | 2026-12-15 | The learning rate is checked before `t1` (tier `lr`): 1e-4, 3e-4 and 1e-3 for each of the four networks, on the fold of 2023, judged on the validation chips. When the best value lies at an end of the range, one more value is tried. Accepted by the operator on 2026-12-15 | 12 |
 | D10 | 2026-12-16 | The check of the learning rate gets a fourth value, 3e-3, as D9 says. It ends there: the best of the four values is used, also when it is 3e-3 | 13 |
+| D11 | 2026-12-17 | Every network is trained with a learning rate of 1e-3 (a pretrained encoder 1e-4). It is the best of the four values of the check for each of the four networks, and 3e-3 does not train. The 600M encoder (optional tier) gets the same value without a check of its own | 14 |
 
 Not settled yet, with the step that will settle it:
 
@@ -66,7 +67,7 @@ Not settled yet, with the step that will settle it:
 | time of a real run with its map on an A10 | estimate in entry 12. Trainings of 40 epochs on a card of 44 GB are measured (entry 13) |
 | why the Earthdata login failed for 7 jobs on 2026-12-14 | not known. The 8 tasks of 2026-12-15 logged in at the first try (entry 12). Nothing left to do unless it comes back |
 | whether IDAS is used as a second window | the six checks of `idas/README.md` |
-| the learning rate of each network | the fourth value of B5, before tier `t1` |
+| what is done when a main run breaks off with `loss is not finite` at 1e-3 | no such case yet. 1e-3 is three times below a value that breaks off. Proposal: the report shows it, and all runs of that network are then made with 3e-4. To be agreed with the operator if it happens |
 | why the released model is weaker in 2019 and 2024 | not explained by the mean share of clear pixels (entry 13). The share of each window, the dates of the scenes, and step 08 of the evaluation |
 | the input of a frozen Prithvi encoder | the operator, before tier `x_frozen` (point 6) |
 | the other open choices of the experiment | section 10 of [experiment_design.md](experiment_design.md) |
@@ -790,7 +791,7 @@ ls -a ../work/public_chips/training_chips | grep -c '^\._'
   and `t2`, which have no such learning rate to settle
 - Open questions for the operator: do the numbers of the released model agree with the six-basin results?
 
-### Next step on Argon (for entry 13)
+### Next step on Argon (for entry 13). Done on 2026-12-16, see entry 14
 
 Only after the assistant says that the changes are on GitHub. In the folder
 `/Dedicated/lss-nasa-nfews/crops_paper1/crops_eval`.
@@ -825,6 +826,88 @@ bash argon/submit.sh argon/jobs/lgbm.job --tier t1 t2
 ```
 
 Third, when the jobs have ended, make the report and send all of it.
+
+```bash
+bash argon/report.sh
+```
+
+```bash
+cat ../report.txt
+```
+
+### 14. 2026-12-17, eighth report: 3e-3 does not train, the learning rate is 1e-3, LightGBM is trained and mapped
+
+- Date: report of 2026-12-17 17:25 CST. Jobs submitted on 2026-12-16 14:55, the last one ended 2026-12-17 00:16
+- Stage and step: B5 (fourth value), and the LightGBM runs of stage C
+- Code: cf4c3ce for all jobs
+- Job: `lr_unet` 6952187, `lr_p100` 6952190, `lr_p300` 6952195, `lr_tmind` 6952200, `lgbm` 6952204
+- What was run: the commands of the next step of entry 13
+- Outcome: `lr_unet` and `lgbm` finished with exit code 0. `lr_p100`, `lr_p300` and `lr_tmind` ended with exit
+  code 1: their run with 3e-3 broke off with `loss is not finite`. This is a result of the check, not a fault of
+  the code
+- Key numbers:
+  - the check, best mean F1 score of corn and soybean on the validation chips:
+
+    | Network | 1e-4 | 3e-4 | 1e-3 | 3e-3 |
+    |---|---|---|---|---|
+    | U-Net | 0.923 | 0.930 | **0.932** | 0.918, stopped after 12 epochs |
+    | Prithvi-EO-1.0-100M | 0.926 | 0.932 | **0.935** | broke off in epoch 7, 0.919 until then |
+    | Prithvi-EO-2.0-300M | 0.942 | 0.945 | **0.946** | broke off in epoch 8, 0.929 until then |
+    | TerraMind-base | 0.933 | 0.937 | **0.940** | broke off in epoch 9, 0.924 until then |
+
+  - the U-Net with 3e-3 was stopped by the patience of 8 epochs while the learning rate was still high. Its value
+    is therefore not the value of a full training. The runs with 1e-3 all made 40 epochs
+  - the gradients are limited to a norm of 1 in every run, and 3e-3 broke off all the same
+  - speed on an A10 (all four jobs, node with 8 cards): 1.4 min per epoch (U-Net, wait for chips 64%), 2.8 min
+    (Prithvi 100M, 1%), 2.9 min (TerraMind, 1 to 2%), 7.4 min (Prithvi 300M, 0%). A training of 40 epochs: 1.0,
+    1.9, 1.9 and 4.9 h. Estimate for `t1` and `t2` of one network with the maps, without waiting and
+    interruptions: 9 h (U-Net), 17 h (Prithvi 100M), 18 h (TerraMind), 43 h (Prithvi 300M) on an A10, about a
+    quarter less on a card of 44 GB
+  - LightGBM: 9 of 9 runs, 16 maps, 559 min on 32 cores. A training of a fold about 12 min (3,150,000 training
+    pixels, 25 to 44 rounds), a map of a year 6 to 9 min. Validation pixels, F1 of corn and soybean: 0.898
+    (fold 2023), 0.875 (2024), 0.914 (2025). The other folds are in the log, not in the report. The maps are not
+    evaluated yet
+- Changes made for this entry, on the laptop: the learning rate 1e-3 for every network in `experiments.yaml`
+  (the U-Net had it already), a test for it, the documents
+- Evidence: `report.txt` of 2026-12-17 17:25:21. 131 tests pass on the laptop
+- Decision and next step: D11. Stage B is complete. The four networks of `t1` and `t2`, one job each, and the
+  evaluation of the maps that exist, with all steps (steps 05 to 09 run on Argon for the first time)
+- Open questions for the operator: do the numbers of the released model agree with the six-basin results?
+
+### Next step on Argon (for entry 14)
+
+Only after the assistant says that the changes are on GitHub. In the folder
+`/Dedicated/lss-nasa-nfews/crops_paper1/crops_eval`.
+
+First, get the changes. The last line must start with `UPDATED cf4c3ce ->`.
+
+```bash
+bash argon/update.sh
+```
+
+Second, submit five jobs. Each answer must start with `SUBMITTED`.
+
+```bash
+bash argon/submit.sh -N unet argon/jobs/gpu.job --tier t1 t2 --only unet
+```
+
+```bash
+bash argon/submit.sh -N p100 argon/jobs/gpu.job --tier t1 t2 --only prithvi_v1_100
+```
+
+```bash
+bash argon/submit.sh -N p300 argon/jobs/gpu.job --tier t1 t2 --only prithvi_v2_300
+```
+
+```bash
+bash argon/submit.sh -N tmind argon/jobs/gpu.job --tier t1 t2 --only terramind_base
+```
+
+```bash
+bash argon/submit.sh argon/jobs/evaluate.job
+```
+
+Third, once a day while the jobs run, and when all have ended, make the report and send all of it.
 
 ```bash
 bash argon/report.sh

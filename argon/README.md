@@ -236,7 +236,7 @@ bash argon/report.sh
 
 The job must have the state `ended, exit code 0`. The line before the end line of the log says how
 many tests passed, with no `failed` and no `error` (63 passed when the job was last run, in December
-2026. Tests were added since: 130 pass on the laptop). If a test fails, send the report and do not go on.
+2026. Tests were added since: 131 pass on the laptop). If a test fails, send the report and do not go on.
 
 Run the tests again after every update that says `Python files changed`.
 
@@ -360,10 +360,13 @@ bash argon/submit.sh -N lr_tmind argon/jobs/gpu.job --tier lr --only terramind_b
 Send the report when all four have ended. Section 5 of the report lists the value of each run. The learning
 rate of each network is then written into `experiments.yaml` on the laptop, before stage C.
 
+Done on 2026-12-16: the value 0.001 is used for every network. The three runs of the foundation models with
+0.003 broke off (`loss is not finite`). That is the result of the check for this value, and the report keeps
+listing them as failed. Do not submit them again.
+
 ### Stage C. The main experiment
 
-Do not start the networks of this stage before the learning rates of step B5 are settled, because they change
-every run of a network. LightGBM (the last job below) does not use them and can run during B5. The
+The learning rate of the networks was settled with step B5 (decision D11). The
 measure that selects the best epoch and the output resolution of the foundation models were settled after the
 pilot (decisions D7 and D8 in [docs/results_log.md](../docs/results_log.md)).
 
@@ -784,7 +787,8 @@ The points that can still need a change:
 - the number of slots and the memory of the jobs (`#$ -pe smp` in the job files)
 - the time of each step: measured so far are the tests (9 to 12 min), A1 (16 min), one year of satellite
   images (57 to 62 min), one map of the released model (6 to 11 min), one map of another network (3 to 7 min)
-  and the evaluation of 13 maps (15 min). One training of 40 epochs on a card of
-  44 GB takes 0.7 to 3.7 h (B5). On an A10 it is an estimate: 2 to 5 hours with the map
+  the nine LightGBM runs of `t1` and `t2` with their 16 maps (559 min on 32 cores) and the evaluation of 13 maps
+  (15 min). One training of 40 epochs on a card of
+  44 GB takes 0.7 to 3.7 h (B5). On an A10 it takes 1 to 5 h (1.4 to 7.4 min per epoch)
 
 The current state of every step is kept in [docs/results_log.md](../docs/results_log.md).

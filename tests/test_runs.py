@@ -72,7 +72,7 @@ def test_axes_change_the_name_and_the_settings():
     pilot = rs["pilot-loyo-unet-y2023-d123-b100-full-s0"]
     assert pilot["hp"]["epochs"] == 2 and pilot["hp"]["min_steps"] == 0
     # model settings replace the defaults, tier overrides replace both
-    assert rs["loyo-unet-y2023-d123-b100-full-s0"]["hp"]["lr"] == 1e-3
+    assert rs["loyo-unet-y2023-d123-b100-full-s0"]["hp"]["encoder_lr_mult"] == 1.0
     assert rs["loyo-prithvi_v2_300-y2023-d123-b100-full-s0"]["hp"]["batch_size"] == 8
 
 
@@ -92,6 +92,15 @@ def test_the_learning_rate_check_has_its_own_names_and_makes_no_map():
     main = {r["run_id"]: r for r in rs}["loyo-prithvi_v2_300-y2023-d123-b100-full-s0"]
     same = [r for r in check if r["model"] == "prithvi_v2_300" and r["hp"]["lr"] == main["hp"]["lr"]]
     assert len(same) == 1 and same[0]["hp"] == main["hp"] and same[0]["test_block"] == main["test_block"]
+
+
+def test_every_network_trains_with_the_learning_rate_of_the_check():
+    main = [r for r in all_runs(include_optional=True) if r["tier"] not in ("lr", "pilot")
+            and r["family"] in ("terratorch", "smp")]
+    assert {r["model"] for r in main} == {"unet", "prithvi_v1_100", "prithvi_v2_300", "prithvi_v2_600", "terramind_base"}
+    assert {r["hp"]["lr"] for r in main} == {1e-3}
+    # a pretrained encoder gets a tenth, the U-Net has no pretrained part
+    assert {r["hp"]["encoder_lr_mult"] for r in main if r["family"] == "terratorch"} == {0.1}
 
 
 def test_the_best_epoch_is_chosen_by_corn_and_soybean():

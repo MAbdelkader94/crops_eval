@@ -139,10 +139,10 @@ selected as in Section 3.1 of the manuscript, stacked for the whole domain on th
 benchmark (EPSG:5070, 30 m). The day of year and the Fmask flags behind every pixel are stored, so
 that the dates and the cloud contamination can be used as explanatory variables (step 8).
 
-**Training.** AdamW, learning rate 1e-4 for the decoder and 1e-5 for a pretrained encoder (1e-3 for
-the U-Net from scratch), warm-up of two epochs then cosine decay, at most 40 epochs, stopped after 8
+**Training.** AdamW, learning rate 1e-3 for the decoder and for the U-Net from scratch, 1e-4 for a pretrained
+encoder, gradients limited to a norm of 1, warm-up of two epochs then cosine decay, at most 40 epochs, stopped after 8
 epochs without improvement of the mean F1 score of corn and soybean on the validation chips. The epoch with
-the best value is kept. The learning rates are checked before the main runs (tier `lr`, below). Cross entropy with class weights
+the best value is kept. The learning rate comes from a check before the main runs (tier `lr`, below). Cross entropy with class weights
 from median frequency balancing, limited to the range 0.25 to 4. Flips, rotations by 90 degrees and,
 for the Iowa chips, a random shift of the window. Mixed precision. Every run makes at least 1,500
 updates, so that a small training set is not also a short training: the chips of a run with few
@@ -154,7 +154,9 @@ run.
 pretrained encoder gets a tenth of it) on the fold of 2023, with the recipe above. For each network the value
 with the best F1 score of corn and soybean on the validation chips is used in all later runs. Three
 values were tried first. The best was 1e-3, the end of the range, for all four networks, so 3e-3 was
-added. The check ends there, whichever value is the best. No map of 2023 is made, so the test year and the
+added. With 3e-3 the three foundation models broke off with a loss that is not finite (epochs 7 to 9), and
+the U-Net stopped after 12 epochs with a lower value. So 1e-3 is used for every network. The 600M encoder
+of the optional tier was not checked and gets the same value. No map of 2023 is made, so the test year and the
 held-out block of this fold play no role in the choice. One limit: the validation chips come from the other
 years, which are test years of other folds.
 
@@ -246,7 +248,7 @@ tiers can be added or dropped without touching them.
    from the one it was pretrained with by a factor of 2 to 8 depending on the band. A fine-tuned
    encoder adapts to that, a frozen one cannot, so the frozen comparison would favour TerraMind.
    Decide before `x_frozen`: rescale the input of Prithvi as well, or state it as a limit.
-7. Settled on 2026-12-15 (D9): checked with the tier `lr` before `t1`. Learning rates. One recipe is used for all encoders (Section 7). The published recipes differ:
+7. Settled on 2026-12-17 (D9 to D11): checked with the tier `lr`, 1e-3 for every network. Learning rates. One recipe is used for all encoders (Section 7). The published recipes differ:
    1.5e-5 for the crop model of Prithvi-EO-1.0, 3e-4 in the multi-crop example of Prithvi-EO-2.0,
    2e-5 in an example of TerraMind. A reviewer can ask whether a model lost because of the recipe. A
    small check on one fold (four learning rates per network) answers that.

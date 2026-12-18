@@ -74,7 +74,7 @@ python scripts/22_run_queue.py --list                         # all runs of the 
 
 ## What has been tested, and what has not
 
-Tested on a laptop (Windows, Python 3.12, CPU), 130 tests:
+Tested on a laptop (Windows, Python 3.12, CPU), 131 tests:
 
 - the experiment matrix: names, folds, held-out blocks, products
 - the splits: no chip of the test year or of the test subbasins in training or validation, validation
